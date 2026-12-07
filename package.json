@@ -22,11 +22,7 @@
   },
   "scripts": {
     "build": "vite build",
-    "dev": "vite --config example/vite.config.ts",
-    "example:install": "yarn --cwd example install --frozen-lockfile",
-    "example:build": "vite build --config example/vite.config.ts",
-    "example:preview": "vite preview --config example/vite.config.ts",
-    "typecheck": "tsc -b && tsc -p example --noEmit",
+    "typecheck": "tsc -b",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

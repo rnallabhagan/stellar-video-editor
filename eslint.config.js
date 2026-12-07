@@ -98,7 +98,7 @@ export default tseslint.config(
   },
   {
     // React code: the editor UI (and later the React wrapper).
-    files: ['src/**/*.tsx', 'src/editor/**/*.ts', 'example/src/**/*.{ts,tsx}'],
+    files: ['src/**/*.tsx', 'src/editor/**/*.ts'],
     plugins: {
       'react-hooks': reactHooks,
       'react-refresh': reactRefresh,
@@ -117,12 +117,7 @@ export default tseslint.config(
     rules: { 'react-refresh/only-export-components': 'off' },
   },
   {
-    files: [
-      'scripts/**',
-      '*.config.ts',
-      'vite.aliases.ts',
-      'example/*.config.ts',
-    ],
+    files: ['scripts/**', '*.config.ts', 'vite.aliases.ts'],
     languageOptions: { globals: globals.node },
   },
 );

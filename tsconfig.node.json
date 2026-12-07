@@ -20,7 +20,6 @@
     "vite.config.ts",
     "vite.aliases.ts",
     "eslint.config.js",
-    "scripts",
-    "example/vite.config.ts"
+    "scripts"
   ]
 }
