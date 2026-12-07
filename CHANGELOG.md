@@ -8,3 +8,5 @@ All notable changes to this package are documented here. The format follows [Kee
 
 - Public input contract types: `VideoInput` (`File`, `Blob`, `FileInput`, `UrlInput`, `LoaderInput`), `InputLimits`, `EditorErrorCode`.
 - `EditorError` and `isEditorError`.
+- `createStellarEditor(element, { files, assetsUrl, onClose })`: mounts the editor and starts making a video from `File` / `Blob` / `FileInput` inputs. Returns `{ destroy() }`. `url` and `loader` inputs are rejected with `E_INVALID_INPUT` for now.
+- `@codestellar/stellar-video-editor/style.css`: the editor's styles.
