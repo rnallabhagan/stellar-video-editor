@@ -1,0 +1,31 @@
+{
+  "name": "stellar-video-editor",
+  "version": "0.1.0",
+  "description": "A lightweight video editor toolkit for JavaScript",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "video",
+    "editor",
+    "video-editor",
+    "timeline"
+  ],
+  "author": "Nallabhagan R <rnallabhagan@gmail.com>",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
+}
