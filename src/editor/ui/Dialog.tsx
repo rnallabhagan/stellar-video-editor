@@ -17,6 +17,12 @@ interface DialogProps {
   onClose: () => void;
   /** Room for a table (the keyboard shortcuts): 930 wide. */
   wide?: boolean;
+  /**
+   * Hides the dialog for a while (the host's picker is open above the
+   * editor): a modal dialog would make the whole page inert, the host's
+   * picker too. It comes back, modal again, when this turns false.
+   */
+  stepAside?: boolean;
 }
 
 /**
@@ -29,6 +35,7 @@ export function Dialog({
   children,
   onClose,
   wide = false,
+  stepAside = false,
 }: DialogProps): ReactElement {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -45,6 +52,13 @@ export function Dialog({
       if (opener instanceof HTMLElement) opener.focus();
     };
   }, []);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog || typeof dialog.showModal !== 'function') return;
+    if (stepAside && dialog.open) dialog.close();
+    else if (!stepAside && !dialog.open) dialog.showModal();
+  }, [stepAside]);
 
   return (
     <dialog

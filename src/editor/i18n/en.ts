@@ -550,6 +550,18 @@ export const strings = {
       play: (title: string): string => `Play a preview of ${title}`,
       stop: (title: string): string => `Stop the preview of ${title}`,
       done: 'Done',
+      yours: 'Your music',
+      bundled: 'Editor music',
+      fromLibrary: 'From your library…',
+      reading: (percent: number): string => `Reading the song… ${percent}%`,
+      cancelReading: 'Cancel',
+      songMeta: (artist: string | undefined, bpm: number | null): string =>
+        [artist, bpm === null ? 'No steady beat' : `${bpm} BPM`]
+          .filter(Boolean)
+          .join(' · '),
+      freeCuts: 'This song has no steady beat, so the cuts don’t follow it.',
+      startAt: 'Start at',
+      startAtValue: (time: string): string => `Start at ${time}`,
     },
     /** The top bar's Undo / Redo name what they'd reverse. */
     menus: {

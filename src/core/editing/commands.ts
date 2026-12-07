@@ -11,7 +11,8 @@ import type {
   TargetDurationSec,
   Timeline,
 } from '../types/timeline';
-import type { EditStoreApi } from '../state/editStore';
+import type { EditState, EditStoreApi } from '../state/editStore';
+import { beatsAreSure, type Track } from '../types/music';
 import type { HistoryStoreApi } from '../state/historyStore';
 
 /**
@@ -24,6 +25,18 @@ import type { HistoryStoreApi } from '../state/historyStore';
 /** Clips the user changed, transitions or looks they chose (an auto edit replaces them). */
 export const hasHandEdits = (tl: Timeline | null): boolean =>
   !!tl?.clips.some(c => c.origin === 'user' || c.transitionOut || hasLook(c));
+
+/**
+ * Whether cuts ignore the beat with [next] as the music: long edits and
+ * songs without a sure beat always do; otherwise the edit keeps its
+ * choice, except that leaving an unsure song brings the beat back.
+ */
+function cutsFreely(s: EditState, next: Track): boolean {
+  if (s.mode === 'long' || !beatsAreSure(next)) return true;
+  const t = s.timeline;
+  if (!t || t.snapToBeat !== false) return false;
+  return beatsAreSure(getTrack(t.music.trackId));
+}
 
 export type AutoEditResult = { changed: boolean; replaced: boolean };
 
@@ -66,6 +79,11 @@ export type EditCommands = {
    * Removed or muted music comes back on (same track too).
    */
   chooseTrack: (trackId: string) => boolean;
+  /**
+   * The edit's track has a new start point (a host song's Start at): the
+   * clips are cut again from there. One Undo step.
+   */
+  restartMusic: () => boolean;
   /** Music lane menu: Mute / Unmute (the track stays). One Undo step. */
   muteMusic: (muted: boolean) => boolean;
   /** Music lane menu: Remove music (no music until a track is chosen). */
@@ -132,22 +150,39 @@ export function createEditCommands({
       if (s.trackId === trackId) {
         // Same track: just bring it back.
       } else if (hasHandEdits(s.timeline) && s.timeline) {
+        const free = cutsFreely(s, next);
         s.applyClipsWithTrack(
-          retime(
-            s.timeline.clips,
-            gridFor(
-              next,
-              musicStartOf(next),
-              s.timeline.snapToBeat === false || s.mode === 'long',
-            ),
-          ),
+          retime(s.timeline.clips, gridFor(next, musicStartOf(next), free)),
           trackId,
+          s.mode === 'long' ? undefined : !free,
         );
       } else {
         s.setTrack(trackId);
       }
       edit.getState().setMusicOff(false);
       edit.getState().setMusicMuted(false);
+    });
+    return true;
+  };
+
+  const restartMusic = (): boolean => {
+    const s = edit.getState();
+    const t = s.timeline;
+    if (!t || t.music.off) return false;
+    const track = getTrack(t.music.trackId);
+    if (Math.abs(musicStartOf(track) - t.music.startSec) < 1e-3) return false;
+    step('music', () => {
+      const now = edit.getState();
+      if (now.mode !== 'long' && hasHandEdits(now.timeline) && now.timeline) {
+        const free = cutsFreely(now, track);
+        now.applyClipsWithTrack(
+          retime(now.timeline.clips, gridFor(track, musicStartOf(track), free)),
+          track.id,
+          !free,
+        );
+      } else {
+        now.refreshMusic();
+      }
     });
     return true;
   };
@@ -183,6 +218,8 @@ export function createEditCommands({
       return false;
     }
     const track = getTrack(t.music.trackId);
+    // A song without a sure beat has no grid to cut on.
+    if (on && !beatsAreSure(track)) return false;
     // Off → on: from the 0.1 s grid to the beats; on → off: the other way.
     const from = gridFor(track, t.music.startSec, on);
     const to = gridFor(track, t.music.startSec, !on);
@@ -254,6 +291,7 @@ export function createEditCommands({
     chooseStyle,
     chooseShape,
     chooseTrack,
+    restartMusic,
     muteMusic,
     removeMusic,
     chooseSnap,

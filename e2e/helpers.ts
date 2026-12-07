@@ -3,7 +3,10 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { ALL_FORMATS, BufferSource, Input } from 'mediabunny';
 
 /** An input as the fixture page builds it (see fixtures/page/harness.js). */
-export type InputSpec =
+/** A song's own fields, for song inputs. */
+type SongSpec = { title?: string; artist?: string };
+
+export type InputSpec = (
   | { kind: 'file'; path: string; id?: string }
   | {
       kind: 'url';
@@ -14,7 +17,9 @@ export type InputSpec =
       /** Needs a token; the page gets a new one after this many requests. */
       token?: number;
     }
-  | { kind: 'loader'; path: string; id?: string };
+  | { kind: 'loader'; path: string; id?: string }
+) &
+  SongSpec;
 
 export type HarnessEvent =
   | {
@@ -74,6 +79,10 @@ export type Harness = {
     config?: Record<string, unknown>;
     /** The page answers Add clips with its own picker (window.harness.answerPick). */
     pickWith?: boolean;
+    /** Songs offered from the start (config.music). */
+    music?: InputSpec[];
+    /** The page answers Music → From your library with its own picker. */
+    musicPick?: boolean;
   }): Promise<void>;
   destroy(): void;
 };
@@ -120,14 +129,14 @@ export async function mount(
   page: Page,
   inputs: InputSpec[],
   config: Record<string, unknown> = {},
-  { pickWith = false }: { pickWith?: boolean } = {},
+  host: { pickWith?: boolean; music?: InputSpec[]; musicPick?: boolean } = {},
 ): Promise<void> {
   await page.goto('/');
   await page.waitForFunction(() => window.harness !== undefined);
   await page.evaluate(spec => window.harness.mount(spec), {
     inputs,
     config,
-    pickWith,
+    ...host,
   });
 }
 

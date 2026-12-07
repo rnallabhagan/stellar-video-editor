@@ -13,6 +13,9 @@ export type {
   InputLimits,
   LoaderInput,
   MediaRequest,
+  AudioInput,
+  BeatHints,
+  SongFields,
   UrlInput,
   VideoInput,
 } from './types';

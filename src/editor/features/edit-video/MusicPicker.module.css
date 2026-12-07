@@ -92,3 +92,53 @@
   flex: none;
   color: var(--color-accent-fg);
 }
+
+/* From your library…, or the song being read. */
+.library {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin-top: var(--space-md);
+}
+
+.reading {
+  flex: 1;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.heading {
+  padding: var(--space-sm) var(--space-xs) var(--space-xs);
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Start at: a host song's start point. */
+.start {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin-top: var(--space-md);
+  font-size: 14px;
+}
+
+.start input {
+  flex: 1;
+  accent-color: var(--color-beat);
+}
+
+.startTime {
+  min-width: 4ch;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.notice {
+  margin: var(--space-sm) 0 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}

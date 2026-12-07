@@ -14,9 +14,56 @@ const GROW_STEP_BEATS = 2;
 /** A clip never grows beyond this multiple of the preset's clip length. */
 const MAX_GROWTH = 2;
 
-/** Where the music starts for a track: its first downbeat. */
+/** Where the music starts for a track: its start point, or its first downbeat. */
 export function musicStartOf(track: Track): number {
-  return track.downbeats[0] ?? track.beats[0] ?? 0;
+  return track.startSec ?? track.downbeats[0] ?? track.beats[0] ?? 0;
+}
+
+/** How much of a song an automatic start point looks ahead at, seconds. */
+export const AUTO_START_WINDOW_SEC = 30;
+
+/**
+ * Where an edit sounds best in a song: the start of its loudest stretch
+ * of [windowSec], on a downbeat (or a whole second when the beats aren't
+ * sure). A stretch must fit before the song ends. Near ties (within 3 %)
+ * go to the earlier start. Without loudness, the first downbeat.
+ */
+export function autoMusicStart(
+  track: {
+    beats: readonly number[];
+    downbeats: readonly number[];
+    durationSec: number;
+    loudness?: readonly number[];
+  },
+  onBeats: boolean,
+  windowSec: number = AUTO_START_WINDOW_SEC,
+): number {
+  const first = track.downbeats[0] ?? track.beats[0] ?? 0;
+  const loudness = track.loudness ?? [];
+  if (loudness.length === 0) return onBeats ? first : 0;
+  // Running sums: each stretch's loudness in constant time.
+  const prefix = [0];
+  for (const v of loudness) prefix.push(prefix[prefix.length - 1] + v);
+  const meanFrom = (sec: number): number => {
+    const from = Math.min(loudness.length, Math.floor(sec));
+    const to = Math.min(loudness.length, from + Math.round(windowSec));
+    return to > from ? (prefix[to] - prefix[from]) / (to - from) : 0;
+  };
+  const lastStart = Math.max(0, track.durationSec - windowSec);
+  const starts = onBeats
+    ? track.downbeats.filter(d => d <= lastStart + 1e-6)
+    : Array.from({ length: Math.floor(lastStart) + 1 }, (_, i) => i);
+  if (starts.length === 0) return onBeats ? first : 0;
+  let best = starts[0];
+  let bestMean = meanFrom(best);
+  for (const start of starts) {
+    const mean = meanFrom(start);
+    if (mean > bestMean * 1.03) {
+      best = start;
+      bestMean = mean;
+    }
+  }
+  return best;
 }
 
 /** One pick placed on the beat grid. Times: source (in/out), edit (start). */

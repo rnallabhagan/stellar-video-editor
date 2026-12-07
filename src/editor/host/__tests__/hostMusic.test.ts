@@ -200,4 +200,24 @@ describe('host music', () => {
       (await rejection(music.add({ file: song('b'), title: 'B' }))).code,
     ).toBe('E_CANCELLED');
   });
+
+  it('starts at the loudest part, and Start at snaps to a downbeat', async () => {
+    const { music, analyze } = setup();
+    const beats = Array.from({ length: 360 }, (_, i) => i * 0.5);
+    analyze.mockResolvedValueOnce({
+      ...ANALYSIS,
+      beats,
+      downbeats: beats.filter((_, i) => i % 4 === 0),
+      loudness: Array.from({ length: 180 }, (_, s) => (s >= 100 ? 0.9 : 0.1)),
+    });
+    const track = await music.add({ file: song('l'), id: 'l', title: 'L' });
+    expect(track.startSec).toBe(100);
+    expect(music.setStart(track.id, 31.3)?.startSec).toBe(32);
+    expect(getTrack(track.id).startSec).toBe(32);
+    expect(music.store.getState().tracks[0].startSec).toBe(32);
+    // Never so late that less than 5 s are left.
+    expect(music.setStart(track.id, 500)?.startSec).toBe(174);
+    expect(music.setStart('host-audio:nope', 3)).toBeNull();
+    music.clear();
+  });
 });

@@ -7,7 +7,8 @@
  * Other origin (CDN_PORT): the same videos and assets with CORS, as a
  * storage bucket or CDN serves them.
  *
- * /videos/<name> answers Range requests. Query options:
+ * /videos/<name> answers Range requests, and so does /songs/<name> (the
+ * test songs). Query options:
  *   no-range   answers whole (a server without Range support)
  *   status=N   answers HTTP N
  *   slow=MS    waits MS before each answer
@@ -41,6 +42,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIRS = {
   fixture: join(ROOT, 'e2e', 'fixtures', 'page'),
   videos: join(ROOT, 'e2e', 'fixtures', 'videos'),
+  songs: join(ROOT, 'e2e', 'fixtures', 'music'),
   dist: join(ROOT, 'dist'),
   assets: join(ROOT, 'dist', 'assets'),
   output: join(ROOT, 'e2e', '.output'),
@@ -55,6 +57,7 @@ const TYPES: Record<string, string> = {
   '.m4a': 'audio/mp4',
   '.mp4': 'video/mp4',
   '.mov': 'video/quicktime',
+  '.mp3': 'audio/mpeg',
   '.txt': 'text/plain; charset=utf-8',
   '.json': 'application/json',
 };
@@ -111,8 +114,9 @@ async function serveVideo(
   url: URL,
   origin: LogEntry['origin'],
 ): Promise<void> {
-  const name = url.pathname.slice('/videos/'.length);
-  const file = fileIn(DIRS.videos, name);
+  const songs = url.pathname.startsWith('/songs/');
+  const name = url.pathname.slice(songs ? '/songs/'.length : '/videos/'.length);
+  const file = fileIn(songs ? DIRS.songs : DIRS.videos, name);
   const range = req.headers.range ?? null;
   const auth = req.headers.authorization ?? null;
   const entry: LogEntry = {
@@ -207,7 +211,9 @@ async function app(req: IncomingMessage, res: ServerResponse): Promise<void> {
     res.end(JSON.stringify({ token }));
     return;
   }
-  if (path.startsWith('/videos/')) return serveVideo(req, res, url, 'app');
+  if (path.startsWith('/videos/') || path.startsWith('/songs/')) {
+    return serveVideo(req, res, url, 'app');
+  }
   // Assets copied without the music: like many app servers, the missing
   // file is answered with the app's own page.
   if (path.startsWith('/no-music/')) {
@@ -235,7 +241,10 @@ async function cdn(req: IncomingMessage, res: ServerResponse): Promise<void> {
     res.end();
     return;
   }
-  if (url.pathname.startsWith('/videos/')) {
+  if (
+    url.pathname.startsWith('/videos/') ||
+    url.pathname.startsWith('/songs/')
+  ) {
     return serveVideo(req, res, url, 'cdn');
   }
   if (url.pathname.startsWith('/stellar/')) {

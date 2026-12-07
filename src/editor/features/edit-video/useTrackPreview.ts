@@ -5,8 +5,10 @@ import { getTrack } from 'stellar-core/catalog/music/tracks';
 import { useServices } from '../../app/servicesContext';
 
 /**
- * Plays a preview of a bundled track from its first downbeat, one at a
- * time; [toggle] again (or unmounting) stops it.
+ * Plays a preview of a track from its start point, one at a time;
+ * [toggle] again (or unmounting) stops it. A host song on a URL plays
+ * from the URL when it needs no headers; otherwise it is read once
+ * (songs are at most 100 MB).
  */
 export function useTrackPreview(): {
   playing: string | null;
@@ -14,13 +16,16 @@ export function useTrackPreview(): {
 } {
   const { resolveMediaFile } = useServices();
   const audio = useRef<HTMLAudioElement | null>(null);
+  /** The track asked for last: a slower earlier load is dropped. */
+  const wanted = useRef<string | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
 
   const stop = (): void => {
+    wanted.current = null;
     const a = audio.current;
     if (a) {
       a.pause();
-      URL.revokeObjectURL(a.src);
+      if (a.src.startsWith('blob:')) URL.revokeObjectURL(a.src);
     }
     audio.current = null;
     setPlaying(null);
@@ -33,17 +38,27 @@ export function useTrackPreview(): {
       return;
     }
     stop();
+    wanted.current = id;
     setPlaying(id);
     const track = getTrack(id);
     resolveMediaFile(track.audioUri)
-      .then(file => {
-        // Music is bundled with the editor, so always a local file.
-        if (isRemote(file)) throw new Error('Music must be a local file.');
-        const a = new Audio(URL.createObjectURL(file));
+      .then(async file => {
+        let src: string;
+        if (!isRemote(file)) src = URL.createObjectURL(file);
+        else if (file.playableUrl) src = file.playableUrl;
+        else {
+          const bytes = await file.reader.read(0, file.size);
+          src = URL.createObjectURL(new Blob([new Uint8Array(bytes)]));
+        }
+        if (wanted.current !== id) {
+          if (src.startsWith('blob:')) URL.revokeObjectURL(src);
+          return;
+        }
+        const a = new Audio(src);
         a.currentTime = musicStartOf(track);
         a.onended = () => setPlaying(p => (p === id ? null : p));
         audio.current = a;
-        return a.play();
+        await a.play();
       })
       .catch(() => setPlaying(p => (p === id ? null : p)));
   };

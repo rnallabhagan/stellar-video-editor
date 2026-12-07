@@ -26,6 +26,7 @@ export interface StellarEditorProps {
   onClose?: StellarEditorOptions['onClose'];
   onError?: StellarEditorOptions['onError'];
   onRequestFiles?: StellarEditorOptions['onRequestFiles'];
+  onRequestMusic?: StellarEditorOptions['onRequestMusic'];
   className?: string;
   style?: CSSProperties;
 }
@@ -76,6 +77,10 @@ function StellarEditorInner(
         onRequestFiles: initial.current.onRequestFiles
           ? request =>
               latest.current.onRequestFiles?.(request) ?? Promise.resolve([])
+          : undefined,
+        onRequestMusic: initial.current.onRequestMusic
+          ? request =>
+              latest.current.onRequestMusic?.(request) ?? Promise.resolve([])
           : undefined,
       });
     } catch (error) {

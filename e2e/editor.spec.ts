@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   VIDEOS,
   type Harness,
@@ -316,5 +316,113 @@ test.describe('the host’s own picker', () => {
     expect((await picks())[2].aborted).toBe(true);
     expect(await errors(page)).toEqual([]);
     expect(problems).toEqual([]);
+  });
+});
+
+test.describe('the host’s songs', () => {
+  const SONG = '/songs/pop-city-40s.mp3';
+  const musicLane = (page: Page) =>
+    page.getByRole('button', { name: /^Music: .*Change music$/ }).first();
+
+  test('Music → From your library: the host’s song becomes the music and is exported', async ({
+    page,
+  }) => {
+    const problems = watchProblems(page);
+    await mount(page, [files[0], files[1]], {}, { musicPick: true });
+    await editorReady(page);
+    await musicLane(page).click();
+    const dialog = page.getByRole('dialog', { name: 'Music' });
+    await dialog.getByRole('button', { name: 'From your library…' }).click();
+
+    // The editor waits for the host's picker, its own dialog out of the way.
+    const waiting = page.getByRole('status').filter({
+      hasText: 'Choosing music from your library…',
+    });
+    await expect(waiting).toBeVisible();
+    await expect(dialog).toBeHidden();
+    expect(await page.evaluate(() => window.harness.picks)).toEqual([
+      { kind: 'audio', maxCount: 1, selectedIds: [], aborted: false },
+    ]);
+    await page.evaluate(
+      path =>
+        window.harness.answerPick?.([
+          {
+            kind: 'url',
+            path,
+            cdn: true,
+            id: 'song-1',
+            title: 'City Song',
+            artist: 'Komiku',
+          },
+        ]),
+      SONG,
+    );
+
+    // Read and analysed in the browser, then chosen: cut on its beats.
+    const choice = dialog.getByRole('radio', { name: /City Song/ });
+    await expect(choice).toHaveAttribute('aria-checked', 'true', {
+      timeout: 60_000,
+    });
+    await expect(dialog.getByText('Your music')).toBeVisible();
+    await expect(dialog.getByText('Komiku · 100 BPM')).toBeVisible();
+    await expect(
+      dialog.getByRole('slider', { name: /Start at/ }),
+    ).toBeVisible();
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    await expect(musicLane(page)).toHaveAccessibleName(/^Music: City Song/);
+
+    // Asked again, the picker is told which songs the editor already has.
+    await musicLane(page).click();
+    await dialog.getByRole('button', { name: 'From your library…' }).click();
+    await expect(waiting).toBeVisible();
+    expect((await page.evaluate(() => window.harness.picks))[1]).toMatchObject({
+      kind: 'audio',
+      selectedIds: ['song-1'],
+    });
+    await waiting.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Done' }).click();
+
+    const facts = await exportVideo(page);
+    await expectGoodExport(facts);
+    expect(await errors(page)).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+
+  test('config.music: songs are offered under Your music; a missing one is reported with its id', async ({
+    page,
+  }) => {
+    await mount(
+      page,
+      [files[0], files[1]],
+      {},
+      {
+        music: [
+          { kind: 'loader', path: SONG, id: 'loaded', title: 'Loaded song' },
+          {
+            kind: 'url',
+            path: `${SONG}?status=404`,
+            id: 'missing',
+            title: 'Gone',
+          },
+        ],
+      },
+    );
+    await editorReady(page);
+    await expect
+      .poll(async () => (await errors(page)).map(e => [e.code, e.inputId]), {
+        timeout: 60_000,
+      })
+      .toEqual([['E_URI_ACCESS', 'missing']]);
+    await musicLane(page).click();
+    const dialog = page.getByRole('dialog', { name: 'Music' });
+    await expect(
+      dialog.getByRole('radio', { name: /Loaded song/ }),
+    ).toBeVisible({ timeout: 60_000 });
+    await expect(dialog.getByRole('radio', { name: /Gone/ })).toHaveCount(0);
+    // No picker from the host: no From your library button.
+    await expect(
+      dialog.getByRole('button', { name: 'From your library…' }),
+    ).toHaveCount(0);
   });
 });

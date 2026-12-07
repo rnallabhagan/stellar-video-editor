@@ -30,6 +30,11 @@ export type Track = {
   confidence?: number;
   /** Loudness (RMS, 0–1) per whole second (host songs). */
   loudness?: number[];
+  /**
+   * Where edits start in the song, seconds (host songs: its loudest part,
+   * or where the user set it). Default: the first downbeat.
+   */
+  startSec?: number;
 };
 
 /** Below this confidence, a track's beats aren't followed (free cuts). */

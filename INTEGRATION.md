@@ -200,10 +200,18 @@ If your storage can't meet these, use a `loader` input instead.
 
 ### Limits
 
-By default the editor takes at most 20 videos, each up to 4 GB and 1 hour long. You can lower these limits, but not raise them:
+By default the editor takes at most 20 videos, each up to 4 GB and 1 hour long, and songs up to 100 MB and 10 minutes. You can lower these limits, but not raise them:
 
 ```ts
-config: { limits: { maxFiles: 10, maxFileSizeBytes: 2 * 1024 ** 3, maxDurationSec: 600 } }
+config: {
+  limits: {
+    maxFiles: 10,
+    maxFileSizeBytes: 2 * 1024 ** 3,
+    maxDurationSec: 600,
+    maxAudioDurationSec: 300,
+    maxAudioSizeBytes: 50 * 1024 ** 2,
+  },
+}
 ```
 
 ### What the editor promises about your inputs
@@ -245,6 +253,55 @@ While the promise is pending, the editor is dimmed with "Choosing videos from yo
 
 If your picker throws, the editor reports `E_URI_ACCESS` ("Your picker failed.") through `onError` and carries on.
 
+### Music from your library
+
+Users can cut their edit to your own songs as well as the editor's bundled tracks. There are two ways in, and you can use both.
+
+**Your picker** (`onRequestMusic`). In the Music dialog, From your library… calls it with a `MediaRequest` (`kind: 'audio'`, `maxCount: 1`, `selectedIds`: the ids of your songs the editor already has, and `signal`). Show your picker and return one `AudioInput`, or an empty array if the user cancelled. While your picker is open, the editor steps aside exactly as for Add clips: its own dialog closes, so your picker can be used, and it comes back after.
+
+```tsx
+onRequestMusic={async ({ selectedIds, signal }) => {
+  const song = await openSongPicker({ selectedIds, signal });
+  if (!song) return [];
+  return [{
+    type: 'loader',
+    id: song.id,
+    name: song.fileName,
+    title: song.title,
+    artist: song.artist,
+    // Your own API client, with your own headers and tokens.
+    load: s => myApi.downloadSong(song.id, { signal: s }),
+  }];
+}}
+```
+
+**Songs from the start** (`config.music`). Up to 10 songs, shown under Your music. They're read one at a time once the edit is made, so they don't slow it down.
+
+```ts
+config: {
+  music: [
+    { type: 'url', url: 'https://cdn.example.com/songs/sunrise.mp3', id: 's-81', title: 'Sunrise', artist: 'Mira' },
+  ],
+}
+```
+
+An `AudioInput` is any `VideoInput` kind (a `File`/`Blob`, `url` or `loader`, with the same rules about Range, CORS and headers) plus:
+
+- `title`: shown in the list. Default: the input's `name`.
+- `artist`: shown under the title.
+- `beats`: beat times you already know, `{ beats: number[], downbeats?: number[], bpm?: number }` in seconds. The editor then doesn't look for them. If they can't be used (fewer than 8, not ascending, downbeats not on beats), you get `E_INVALID_INPUT` through `onError` and the beats are found from the sound instead.
+
+What happens to a song:
+
+1. Files over `maxAudioSizeBytes` (default 100 MB) are refused before they're read. Songs over `maxAudioDurationSec` (default 600 s) are refused after reading only their headers.
+2. The editor decodes the song a block at a time, in a worker, and finds its tempo, beats and downbeats. That takes about a second for a 4-minute song. Memory stays small however long the song.
+3. The edit starts at the song's loudest 30 seconds, on a downbeat. The user can move the start with Start at.
+4. A song without a steady beat (speech, ambient, free-time music) is still used, but the cuts don't follow it, and the Music dialog says so.
+
+Formats: MP3, AAC (M4A), Opus (WebM or Ogg) and WAV, when the browser can decode them. MP3 and Opus are tested in Chromium and AAC in Chrome. A browser that can't decode a song's format reports `E_UNSUPPORTED_CODEC`. A song that can't be used is reported through `onError` with its `inputId`, and the editor carries on.
+
+**Large libraries.** The editor only sees the songs the user picks (and up to 10 in `config.music`), never your whole catalogue. It keeps at most 30 of them per session, and lets go of the oldest one that isn't in the edit when there are more. A song is never read twice in one session: picking the same `id` again uses the one it has. Your picker should page or virtualise its own list.
+
 ## 5. Results
 
 ### `onExport(result)`
@@ -280,20 +337,20 @@ After `onClose`, remove the editor. With React, unmount it; with plain JavaScrip
 
 ## 6. Errors
 
-Errors are `EditorError` objects with `code`, `message` and, for errors about one video, `inputId`. Use `isEditorError(value)` to check one. Messages never contain URLs or tokens.
+Errors are `EditorError` objects with `code`, `message` and, for errors about one video or song, `inputId`. Use `isEditorError(value)` to check one. Messages never contain URLs or tokens.
 
-| Code                    | Meaning                                                                  |
-| ----------------------- | ------------------------------------------------------------------------ |
-| `E_UNSUPPORTED_BROWSER` | The browser lacks WebCodecs (see section 7).                             |
-| `E_NO_FILES`            | `files` is empty.                                                        |
-| `E_TOO_MANY_FILES`      | More videos than `maxFiles`.                                             |
-| `E_INVALID_INPUT`       | An input is malformed: bad URL, duplicate `id`, a loader without a name… |
-| `E_FILE_TOO_LARGE`      | Over `maxFileSizeBytes`, or longer than `maxDurationSec`.                |
-| `E_URI_ACCESS`          | A video couldn't be read (HTTP error, network, a loader that failed).    |
-| `E_DECODE`              | A video is damaged or can't be decoded.                                  |
-| `E_UNSUPPORTED_CODEC`   | The browser can't decode this video's codec.                             |
-| `E_NO_MOMENTS`          | Nothing usable was found in the videos.                                  |
-| `E_CANCELLED`           | Loading was cancelled.                                                   |
+| Code                    | Meaning                                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------------------------- |
+| `E_UNSUPPORTED_BROWSER` | The browser lacks WebCodecs (see section 7).                                                            |
+| `E_NO_FILES`            | `files` is empty.                                                                                       |
+| `E_TOO_MANY_FILES`      | More videos than `maxFiles`.                                                                            |
+| `E_INVALID_INPUT`       | An input is malformed: bad URL, duplicate `id`, a loader without a name, beat hints that can't be used… |
+| `E_FILE_TOO_LARGE`      | Over a size or length limit (videos or songs).                                                          |
+| `E_URI_ACCESS`          | A video or song couldn't be read (HTTP error, network, a loader that failed), or your picker threw.     |
+| `E_DECODE`              | A video or song is damaged or can't be decoded.                                                         |
+| `E_UNSUPPORTED_CODEC`   | The browser can't decode this video's or song's codec.                                                  |
+| `E_NO_MOMENTS`          | Nothing usable was found in the videos.                                                                 |
+| `E_CANCELLED`           | Loading was cancelled.                                                                                  |
 
 **Export failures** are shown to the user in the Export dialog, with the technical reason in small print. They're also sent to `onError`, and logged with `console.error`:
 
@@ -320,18 +377,19 @@ The editor needs WebCodecs (`VideoDecoder`, `VideoEncoder`, `AudioDecoder`, `Aud
 
 All fields are optional. They're read once, when the editor mounts.
 
-| Field         | Values                                                                    | Default                      |
-| ------------- | ------------------------------------------------------------------------- | ---------------------------- |
-| `type`        | `'reel'` (short, cut on the beat) or `'long'` (keeps the story)           | `'reel'`                     |
-| `aspect`      | `'auto'`, `'9:16'`, `'16:9'`, `'1:1'`, `'4:5'`                            | `'auto'` (follows the clips) |
-| `lengthSec`   | `15`, `30`, `60` (reels)                                                  | `30`                         |
-| `style`       | `'action'`, `'people'`, `'scenic'`                                        | `'action'`                   |
-| `quality`     | `'720p'`, `'1080p'`                                                       | `'1080p'`                    |
-| `frameRate`   | `'auto'`, `30`, `60`                                                      | `'auto'` (follows the clips) |
-| `theme`       | `'night'`, `'light'`, `'system'`                                          | `'night'`                    |
-| `editingMode` | `'standard'`, or `'advanced'` (adds face checks: slower, larger download) | `'standard'`                 |
-| `assetsUrl`   | where you serve the assets                                                | `'/stellar/'`                |
-| `fileName`    | the exported file's name, without `.mp4`                                  | the edit's title             |
-| `limits`      | `{ maxFiles, maxFileSizeBytes, maxDurationSec }`                          | 20, 4 GB, 3600 s             |
+| Field         | Values                                                                                   | Default                         |
+| ------------- | ---------------------------------------------------------------------------------------- | ------------------------------- |
+| `type`        | `'reel'` (short, cut on the beat) or `'long'` (keeps the story)                          | `'reel'`                        |
+| `aspect`      | `'auto'`, `'9:16'`, `'16:9'`, `'1:1'`, `'4:5'`                                           | `'auto'` (follows the clips)    |
+| `lengthSec`   | `15`, `30`, `60` (reels)                                                                 | `30`                            |
+| `style`       | `'action'`, `'people'`, `'scenic'`                                                       | `'action'`                      |
+| `quality`     | `'720p'`, `'1080p'`                                                                      | `'1080p'`                       |
+| `frameRate`   | `'auto'`, `30`, `60`                                                                     | `'auto'` (follows the clips)    |
+| `theme`       | `'night'`, `'light'`, `'system'`                                                         | `'night'`                       |
+| `editingMode` | `'standard'`, or `'advanced'` (adds face checks: slower, larger download)                | `'standard'`                    |
+| `assetsUrl`   | where you serve the assets                                                               | `'/stellar/'`                   |
+| `fileName`    | the exported file's name, without `.mp4`                                                 | the edit's title                |
+| `limits`      | `{ maxFiles, maxFileSizeBytes, maxDurationSec, maxAudioDurationSec, maxAudioSizeBytes }` | 20, 4 GB, 3600 s, 600 s, 100 MB |
+| `music`       | up to 10 `AudioInput`s, offered under Your music                                         | none                            |
 
 Third-party software and content included in the package are listed in `THIRD_PARTY_NOTICES.md`.

@@ -1,6 +1,6 @@
 ---
 name: stellar-video-editor
-description: Use when adding, configuring or debugging @codestellar/stellar-video-editor in a web app — mounting the editor (React, Ionic or plain JS), passing videos (File, URL, loader), serving its assets, handling onExport / onClose / onError, or reading its error codes.
+description: Use when adding, configuring or debugging @codestellar/stellar-video-editor in a web app — mounting the editor (React, Ionic or plain JS), passing videos (File, URL, loader), offering the host's own songs (onRequestMusic, config.music), serving its assets, handling onExport / onClose / onError, or reading its error codes.
 ---
 
 # Stellar video editor
@@ -23,7 +23,8 @@ An on-device video editor for web apps. The host passes videos in; the editor ma
    - `onClose({ reason })` gives `'exported' | 'user' | 'cancelled' | 'failed'`; unmount the editor then.
    - `onError(EditorError)` reports problems the editor carried on after, such as one unreadable video.
 7. **Add clips:** pass `onRequestFiles(request)` to show your own picker. Respect `request.maxCount`, mark `request.selectedIds`, and close your picker when `request.signal` aborts. Return `loader` inputs that use your own API client (headers, tokens), or `url` inputs with a `headers` function. Never download before returning.
-8. **Closing from the app** (modal swipe, back button): call `requestClose()`. It asks the user before discarding an edit and resolves `true` if the editor closed.
+8. **Music from the host:** pass `onRequestMusic(request)` (your song picker; return one `AudioInput`) and/or `config.music` (up to 10 songs). An `AudioInput` is a `VideoInput` plus `title`, `artist` and optional `beats` hints. Songs: MP3/AAC/Opus/WAV, at most 10 minutes and 100 MB. Use the same `loader` / `url` + `headers` pattern for your API.
+9. **Closing from the app** (modal swipe, back button): call `requestClose()`. It asks the user before discarding an edit and resolves `true` if the editor closed.
 
 ## Rules
 

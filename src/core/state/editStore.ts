@@ -8,6 +8,7 @@ import { shortSignals, slideIntoKept } from '../engine/short';
 import { fitOverlays } from '../engine/text';
 import { DEFAULT_TRACK_ID, getTrack } from '../catalog/music/tracks';
 import type { Project } from '../types/project';
+import { beatsAreSure } from '../types/music';
 import {
   aspectForClips,
   CENTRE,
@@ -105,6 +106,11 @@ export type EditActions = {
   setTarget: (target: TargetDurationSec) => void;
   /** New music → re-cut on its beat grid (replaces hand edits, like style). */
   setTrack: (trackId: string) => void;
+  /**
+   * The track's start point changed (a host song's Start at): the auto
+   * edit is made again from there. Long edits just move the music.
+   */
+  refreshMusic: () => void;
   setKeepOriginalAudio: (keep: boolean) => void;
   /** The edit's cover (Share); saved with the timeline. */
   setCover: (cover: Timeline['cover']) => void;
@@ -145,7 +151,12 @@ export type EditActions = {
    * to the track with `retime`) plus the new track, without re-running the
    * auto-edit.
    */
-  applyClipsWithTrack: (clips: TimelineClip[], trackId: string) => void;
+  applyClipsWithTrack: (
+    clips: TimelineClip[],
+    trackId: string,
+    /** Cut on the beat after the change; default: as before. */
+    snap?: boolean,
+  ) => void;
   /** Text tool: the edit's texts, kept inside the edit. */
   setOverlays: (overlays: TextOverlay[]) => void;
   /** Format tool: the output shape; clips not set fill it. */
@@ -223,12 +234,23 @@ export function rebuild(
     keepOriginalAudio: s.keepOriginalAudio,
     order: s.clipOrder,
     removed: s.timeline?.removed,
-    // A re-edit keeps the edit's Cut on the beat; a new edit follows the mode.
-    snapToBeat: s.timeline
-      ? s.timeline.snapToBeat !== false
-      : features.autoBeatSnap,
+    snapToBeat: snapFor(s, features),
   });
   return { timeline, durationSec };
+}
+
+/**
+ * Cut on the beat for a re-edit: a song without a sure beat always cuts
+ * freely. Otherwise the edit keeps its choice, except that leaving such a
+ * song brings the beat back. A new edit follows the mode.
+ */
+function snapFor(s: EditState, features: Features): boolean {
+  if (!beatsAreSure(getTrack(s.trackId))) return false;
+  if (!s.timeline) return features.autoBeatSnap;
+  return (
+    s.timeline.snapToBeat !== false ||
+    !beatsAreSure(getTrack(s.timeline.music.trackId))
+  );
 }
 
 const timelineLength = (t: Timeline): number => editLengthSec(t.clips);
@@ -369,6 +391,22 @@ export function createEditStore(
           return;
         }
         if (trackId !== s.trackId) update({ trackId });
+      },
+      refreshMusic: () => {
+        const s = get();
+        const t = s.timeline;
+        if (!t) return;
+        if (s.mode === 'long') {
+          const track = getTrack(t.music.trackId);
+          set({
+            timeline: {
+              ...t,
+              music: { ...t.music, startSec: musicStartOf(track) },
+            },
+          });
+          return;
+        }
+        update({});
       },
       setMusicOff: off => {
         const t = get().timeline;
@@ -526,13 +564,16 @@ export function createEditStore(
         const timeline = keepTexts(next, t, get().signals);
         set({ timeline, durationSec: timelineLength(timeline) });
       },
-      applyClipsWithTrack: (clips, trackId) => {
+      applyClipsWithTrack: (clips, trackId, snap) => {
         const t = get().timeline;
         if (!t || clips.length === 0) return;
         const track = getTrack(trackId);
+        const base: Timeline = { ...t };
+        if (snap === true) delete base.snapToBeat;
+        else if (snap === false) base.snapToBeat = false;
         const timeline: Timeline = keepTexts(
           {
-            ...t,
+            ...base,
             clips,
             music: {
               trackId: track.id,

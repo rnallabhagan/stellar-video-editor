@@ -55,6 +55,7 @@ import {
   type PendingClipsStoreApi,
 } from 'stellar-core/state/pendingClipsStore';
 import type { StoreApi } from 'zustand/vanilla';
+import type { Track } from 'stellar-core/types/music';
 import {
   createWebMediaEngine,
   createWebPlayer,
@@ -66,6 +67,7 @@ import {
 import type {
   MediaBlob,
   SongAnalysis,
+  SongFacts,
   SongOptions,
   WebPlayer,
 } from 'stellar-media-web';
@@ -108,6 +110,11 @@ export type ExportResult = {
   width: number;
   height: number;
 };
+
+export type RequestMusic = (hooks: {
+  signal?: AbortSignal;
+  onProgress?: (fraction: number) => void;
+}) => Promise<Track | null>;
 
 export type Services = {
   projects: ProjectRepository;
@@ -155,6 +162,12 @@ export type Services = {
    * library; null when the host can't hand any over.
    */
   requestVideos: (() => Promise<{ uri: string; name: string }[]>) | null;
+  /**
+   * Asks the host for a song (Music → From your library), reads and
+   * analyses it; the track, or null when cancelled or it failed (the host
+   * is told). Null when the host has no picker.
+   */
+  requestMusic: RequestMusic | null;
   /** The host's name for the exported file (without .mp4), or null for the edit's title. */
   exportFileName: string | null;
   /** Hands the exported video to the host; null: a download instead. */
@@ -195,8 +208,12 @@ export function createServices(
       options: SongOptions,
       onProgress?: (fraction: number) => void,
     ) => Promise<SongAnalysis>;
+    /** A song's length from its headers; default: read with WebCodecs. */
+    songFacts?: (file: MediaBlob) => Promise<SongFacts>;
     /** The host's limits for its songs. */
     songLimits?: SongLimits;
+    /** Songs from the host (see `Services.requestMusic`). */
+    requestMusic?: RequestMusic;
     /** Add clips through the host (see `Services.requestVideos`). */
     requestVideos?: Services['requestVideos'];
     deliverExport?: Services['deliverExport'];
@@ -264,7 +281,7 @@ export function createServices(
   });
   const hostMusic = createHostMusic({
     library: mediaLibrary,
-    facts: songFacts,
+    facts: options.songFacts ?? songFacts,
     analyze: (uri, songOptions, onProgress) =>
       analyzeSong(uri, songOptions, onProgress),
     inUse: () => {
@@ -313,6 +330,7 @@ export function createServices(
     projectService,
     chosen: createHostClips(),
     requestVideos: options.requestVideos ?? null,
+    requestMusic: options.requestMusic ?? null,
     deliverExport: options.deliverExport ?? null,
     reportError: options.reportError ?? (() => undefined),
     hostPick: createHostPick(),

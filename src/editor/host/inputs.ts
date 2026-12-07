@@ -9,8 +9,8 @@ import {
 import type {
   InputLimits,
   LoaderInput,
+  BeatHints,
   UrlInput,
-  VideoInput,
 } from '../../types';
 
 /** The most a host may ask for; a host may lower these but never raise them. */
@@ -18,6 +18,8 @@ export const DEFAULT_LIMITS: Required<InputLimits> = {
   maxFiles: 20,
   maxFileSizeBytes: 4 * 1024 ** 3,
   maxDurationSec: 3600,
+  maxAudioDurationSec: 600,
+  maxAudioSizeBytes: 100 * 1024 ** 2,
 };
 
 /**
@@ -48,6 +50,8 @@ export function resolveLimits(limits?: InputLimits): Required<InputLimits> {
     maxFiles,
     maxFileSizeBytes: pick('maxFileSizeBytes'),
     maxDurationSec: pick('maxDurationSec'),
+    maxAudioDurationSec: pick('maxAudioDurationSec'),
+    maxAudioSizeBytes: pick('maxAudioSizeBytes'),
   };
 }
 
@@ -74,8 +78,14 @@ type HostInputKind =
       load: LoaderInput['load'];
     };
 
-/** Labels a video by position only, so messages never leak URLs or names taken from them. */
-const label = (index: number): string => `Video ${index + 1}`;
+/** What an input is, in messages. */
+export type InputNoun = 'Video' | 'Song';
+
+/** Labels an input by position only, so messages never leak URLs or names taken from them. */
+const labelFor =
+  (noun: InputNoun) =>
+  (index: number): string =>
+    `${noun} ${index + 1}`;
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 
@@ -107,17 +117,20 @@ const nonEmptyString = (value: unknown): value is string =>
 
 /** Synchronous checks before anything mounts. Throws EditorError. */
 export function validateInputs(
-  files: readonly VideoInput[],
-  limits: Required<InputLimits>,
+  files: readonly unknown[],
+  limits: Pick<Required<InputLimits>, 'maxFiles' | 'maxFileSizeBytes'>,
   newId: () => string = () => crypto.randomUUID(),
+  noun: InputNoun = 'Video',
 ): HostInput[] {
+  const label = labelFor(noun);
+  const plural = noun === 'Video' ? 'videos' : 'songs';
   if (files.length === 0) {
-    throw new EditorError('E_NO_FILES', 'No videos were given.');
+    throw new EditorError('E_NO_FILES', `No ${plural} were given.`);
   }
   if (files.length > limits.maxFiles) {
     throw new EditorError(
       'E_TOO_MANY_FILES',
-      `${files.length} videos were given; the limit is ${limits.maxFiles}.`,
+      `${files.length} ${plural} were given; the limit is ${limits.maxFiles}.`,
     );
   }
 
@@ -290,11 +303,14 @@ export async function readInput(
     signal: AbortSignal;
     maxFileSizeBytes: number;
     fetchFn?: typeof fetch;
+    noun?: InputNoun;
   },
 ): Promise<{ file: MediaBlob; name: string }> {
   const { signal, maxFileSizeBytes } = options;
   const inputId = input.id;
-  const which = label(input.index);
+  const noun = options.noun ?? 'Video';
+  const which = labelFor(noun)(input.index);
+  const thing = noun === 'Video' ? 'video' : 'song';
   const cancelled = (): EditorError =>
     new EditorError('E_CANCELLED', `${which}: loading was cancelled.`, {
       inputId,
@@ -322,7 +338,7 @@ export async function readInput(
         file = await guard(Promise.resolve().then(() => input.load(signal)));
       } catch (error) {
         if (signal.aborted) throw cancelled();
-        throw noAccess('the host could not load the video.', error);
+        throw noAccess(`the host could not load the ${thing}.`, error);
       }
       if (!(file instanceof Blob)) {
         throw new EditorError(
@@ -360,7 +376,7 @@ export async function readInput(
         throw noAccess(
           error instanceof HttpFailure
             ? error.message
-            : 'the video could not be downloaded.',
+            : `the ${thing} could not be downloaded.`,
           error,
         );
       }
@@ -400,10 +416,50 @@ export async function readInput(
         file = await guard(response.blob());
       } catch (error) {
         if (signal.aborted) throw cancelled();
-        throw noAccess('the video could not be downloaded.', error);
+        throw noAccess(`the ${thing} could not be downloaded.`, error);
       }
       if (file.size > maxFileSizeBytes) throw tooLarge();
       return { file, name: input.name };
     }
   }
+}
+
+/** A song's own fields, checked. */
+export type SongFieldsChecked = {
+  title?: string;
+  artist?: string;
+  hints?: BeatHints;
+};
+
+/**
+ * Checks a song input's title, artist and beat hints (their times are
+ * checked when the song is analysed). Throws E_INVALID_INPUT.
+ */
+export function songFieldsOf(
+  input: unknown,
+  index: number,
+  inputId: string,
+): SongFieldsChecked {
+  if (!isRecord(input)) return {};
+  const invalid = (reason: string): EditorError =>
+    new EditorError('E_INVALID_INPUT', `Song ${index + 1}: ${reason}`, {
+      inputId,
+    });
+  const fields: SongFieldsChecked = {};
+  for (const key of ['title', 'artist'] as const) {
+    const value = input[key];
+    if (value === undefined) continue;
+    if (!nonEmptyString(value)) {
+      throw invalid(`${key} must be a non-empty string.`);
+    }
+    fields[key] = value;
+  }
+  const beats = input.beats;
+  if (beats !== undefined) {
+    if (!isRecord(beats) || !Array.isArray(beats.beats)) {
+      throw invalid('beats must be { beats: number[] }.');
+    }
+    fields.hints = beats as unknown as BeatHints;
+  }
+  return fields;
 }

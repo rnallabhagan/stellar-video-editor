@@ -3,7 +3,8 @@ import {
   registerTrack,
   unregisterTrack,
 } from 'stellar-core/catalog/music/tracks';
-import type { Track } from 'stellar-core/types/music';
+import { autoMusicStart } from 'stellar-core/engine/beats';
+import { beatsAreSure, type Track } from 'stellar-core/types/music';
 import {
   errorCodeOf,
   type BeatHints,
@@ -47,6 +48,9 @@ export const DEFAULT_SONG_LIMITS: SongLimits = {
  */
 export const MAX_HOST_TRACKS = 30;
 
+/** A start point leaves at least this much of the song, seconds. */
+const MIN_LEFT_SEC = 5;
+
 export type HostMusicState = {
   /** The host's songs, most recently added first. */
   tracks: readonly Track[];
@@ -63,6 +67,12 @@ export interface HostMusic {
     song: HostSong,
     options?: { signal?: AbortSignal; onProgress?: (fraction: number) => void },
   ): Promise<Track>;
+  /**
+   * Moves a song's start point (Start at) to the downbeat nearest
+   * [sec], or the whole second without a sure beat. Returns the track as
+   * it is now (unchanged for an unknown id).
+   */
+  setStart(id: string, sec: number): Track | null;
   /** Lets go of every song (the editor is closing). */
   clear(): void;
 }
@@ -190,7 +200,7 @@ export function createHostMusic(options: HostMusicOptions): HostMusic {
           ),
         );
       }
-      const track: Track = {
+      const found: Track = {
         id: HOST_TRACK_PREFIX + uri.slice(uri.indexOf(':') + 1),
         title: song.title,
         bpm: analysis.bpm,
@@ -203,6 +213,10 @@ export function createHostMusic(options: HostMusicOptions): HostMusic {
         ...(song.artist === undefined ? {} : { artist: song.artist }),
         confidence: analysis.confidence,
         loudness: analysis.loudness,
+      };
+      const track: Track = {
+        ...found,
+        startSec: autoMusicStart(found, beatsAreSure(found)),
       };
       registerTrack(track);
       keep(track);
@@ -239,6 +253,29 @@ export function createHostMusic(options: HostMusicOptions): HostMusic {
         );
       }
       return job;
+    },
+    setStart(id, sec) {
+      const track = store.getState().tracks.find(t => t.id === id);
+      if (!track) return null;
+      const last = Math.max(0, track.durationSec - MIN_LEFT_SEC);
+      const wanted = Math.min(Math.max(0, sec), last);
+      let start = Math.round(wanted);
+      if (beatsAreSure(track)) {
+        start = track.downbeats.reduce(
+          (best, d) =>
+            d <= last && Math.abs(d - wanted) < Math.abs(best - wanted)
+              ? d
+              : best,
+          track.downbeats[0] ?? 0,
+        );
+      }
+      if (start === track.startSec) return track;
+      const moved: Track = { ...track, startSec: start };
+      registerTrack(moved);
+      store.setState({
+        tracks: store.getState().tracks.map(t => (t.id === id ? moved : t)),
+      });
+      return moved;
     },
     clear() {
       closed = true;

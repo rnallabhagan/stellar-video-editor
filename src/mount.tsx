@@ -12,14 +12,17 @@ import { runHostPick } from './editor/host/hostPick';
 import {
   readInput,
   resolveLimits,
+  songFieldsOf,
   validateInputs,
   type HostInput,
 } from './editor/host/inputs';
+import type { Track } from 'stellar-core/types/music';
 import './editor/styles/base.css';
 import './editor/styles/tokens.css';
 import { EditorError, isEditorError } from './errors';
 import { isEditorSupported } from './support';
 import type {
+  AudioInput,
   CloseReason,
   EditorConfig,
   ExportResult,
@@ -46,7 +49,16 @@ export interface StellarEditorOptions {
    * clips isn't shown.
    */
   onRequestFiles?: (request: MediaRequest) => Promise<readonly VideoInput[]>;
+  /**
+   * Music → From your library: your picker, shown above the editor, picks
+   * one song (`maxCount` is 1). Resolve with an empty array if the user
+   * cancelled. Without it, the button isn't shown.
+   */
+  onRequestMusic?: (request: MediaRequest) => Promise<readonly AudioInput[]>;
 }
+
+/** The most songs `config.music` may offer from the start. */
+export const MAX_CONFIG_SONGS = 10;
 
 export interface StellarEditor {
   /** Opens Export, as if the user pressed it (once the edit is made). */
@@ -110,6 +122,16 @@ function applyConfig(services: Services, config: EditorConfig): void {
   }
 }
 
+/** A signal that aborts when either one does. */
+function eitherAborts(a: AbortSignal, b: AbortSignal): AbortSignal {
+  const both = new AbortController();
+  const stop = (): void => both.abort();
+  if (a.aborted || b.aborted) stop();
+  a.addEventListener('abort', stop, { once: true });
+  b.addEventListener('abort', stop, { once: true });
+  return both.signal;
+}
+
 /** A stable id for a video the host gave none: the same file next time finds its cached analysis. */
 function fingerprint(input: HostInput & { kind: 'blob' }): string {
   const modified =
@@ -141,6 +163,18 @@ export function createStellarEditor(
   const config = options.config ?? {};
   const limits = resolveLimits(config.limits);
   const inputs = validateInputs(options.files, limits);
+  const songLimits = {
+    maxFiles: MAX_CONFIG_SONGS,
+    maxFileSizeBytes: limits.maxAudioSizeBytes,
+  };
+  const startSongs = config.music ?? [];
+  const songInputs =
+    startSongs.length > 0
+      ? validateInputs(startSongs, songLimits, undefined, 'Song')
+      : [];
+  songInputs.forEach((input, i) =>
+    songFieldsOf(startSongs[i], input.index, input.id),
+  );
   const stableIds = inputs.map((input, i) =>
     hasHostId(options.files[i]) || input.kind !== 'blob'
       ? input.id
@@ -225,7 +259,95 @@ export function createStellarEditor(
     return { added, errors };
   };
 
+  /**
+   * Reads one song and adds it to "Your music": a song already there
+   * (same id) isn't read again. Throws EditorError.
+   */
+  const addSong = async (
+    raw: unknown,
+    input: HostInput,
+    hooks: { signal?: AbortSignal; onProgress?: (fraction: number) => void },
+  ): Promise<Track> => {
+    const known = services.hostMusic.store
+      .getState()
+      .tracks.find(
+        t => input.hostId !== undefined && t.inputId === input.hostId,
+      );
+    if (known) return known;
+    const fields = songFieldsOf(raw, input.index, input.id);
+    const signal = hooks.signal
+      ? eitherAborts(aborter.signal, hooks.signal)
+      : aborter.signal;
+    const read = await readInput(input, {
+      signal,
+      maxFileSizeBytes: limits.maxAudioSizeBytes,
+      noun: 'Song',
+    });
+    return services.hostMusic.add(
+      {
+        file: read.file,
+        ...(input.hostId === undefined ? {} : { id: input.hostId }),
+        title: fields.title ?? read.name,
+        ...(fields.artist === undefined ? {} : { artist: fields.artist }),
+        ...(fields.hints === undefined ? {} : { hints: fields.hints }),
+      },
+      { signal, onProgress: hooks.onProgress },
+    );
+  };
+
+  /** Reports a song's failure, except a cancel (the user chose it). */
+  const reportSong = (error: unknown): null => {
+    if (!(isEditorError(error) && error.code === 'E_CANCELLED')) report(error);
+    return null;
+  };
+
   const services = createServices({
+    songLimits: {
+      maxAudioDurationSec: limits.maxAudioDurationSec,
+      maxAudioSizeBytes: limits.maxAudioSizeBytes,
+    },
+    requestMusic: options.onRequestMusic
+      ? async hooks => {
+          const onRequestMusic = options.onRequestMusic;
+          if (!onRequestMusic) return null;
+          const selectedIds = services.hostMusic.store
+            .getState()
+            .tracks.flatMap(t => (t.inputId === undefined ? [] : [t.inputId]));
+          const picked =
+            (await runHostPick(
+              services.hostPick,
+              'audio',
+              aborter.signal,
+              signal =>
+                onRequestMusic({
+                  kind: 'audio',
+                  maxCount: 1,
+                  selectedIds,
+                  signal,
+                }),
+            ).catch((error: unknown) => {
+              report(
+                new EditorError('E_URI_ACCESS', 'Your picker failed.', {
+                  cause: error,
+                }),
+              );
+              return null;
+            })) ?? [];
+          if (picked.length === 0 || destroyed) return null;
+          let batch: HostInput[];
+          try {
+            batch = validateInputs(
+              picked,
+              { ...songLimits, maxFiles: 1 },
+              undefined,
+              'Song',
+            );
+          } catch (error) {
+            return reportSong(error);
+          }
+          return addSong(picked[0], batch[0], hooks).catch(reportSong);
+        }
+      : undefined,
     assetsUrl: config.assetsUrl,
     mode: config.editingMode,
     exportFileName: config.fileName,
@@ -320,6 +442,21 @@ export function createStellarEditor(
       />
     </StrictMode>,
   );
+
+  if (songInputs.length > 0) {
+    // Your songs are read once the edit is made, one at a time, so they
+    // don't slow down making it.
+    const stop = services.maker.subscribe(state => {
+      if (state.status !== 'made') return;
+      stop();
+      void (async () => {
+        for (const [i, input] of songInputs.entries()) {
+          if (destroyed) return;
+          await addSong(startSongs[i], input, {}).catch(reportSong);
+        }
+      })();
+    });
+  }
 
   let done = 0;
   void addInputs(inputs, stableIds, () => {

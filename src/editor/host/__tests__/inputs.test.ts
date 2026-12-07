@@ -6,6 +6,7 @@ import {
   type HostInput,
   readInput,
   resolveLimits,
+  songFieldsOf,
   validateInputs,
 } from '../inputs';
 
@@ -63,6 +64,8 @@ describe('resolveLimits', () => {
       maxFiles: 20,
       maxFileSizeBytes: 4 * 1024 ** 3,
       maxDurationSec: 3600,
+      maxAudioDurationSec: 600,
+      maxAudioSizeBytes: 100 * 1024 ** 2,
     });
   });
 
@@ -72,8 +75,16 @@ describe('resolveLimits', () => {
         maxFiles: 3,
         maxFileSizeBytes: 1000,
         maxDurationSec: 10_000,
+        maxAudioDurationSec: 120,
+        maxAudioSizeBytes: 10 ** 10,
       }),
-    ).toEqual({ maxFiles: 3, maxFileSizeBytes: 1000, maxDurationSec: 3600 });
+    ).toEqual({
+      maxFiles: 3,
+      maxFileSizeBytes: 1000,
+      maxDurationSec: 3600,
+      maxAudioDurationSec: 120,
+      maxAudioSizeBytes: 100 * 1024 ** 2,
+    });
     expect(resolveLimits({ maxFiles: 50 }).maxFiles).toBe(20);
   });
 
@@ -735,5 +746,48 @@ describe('readInput', () => {
         spy.mockRestore();
       }
     });
+  });
+});
+
+describe('song inputs', () => {
+  it('are labelled as songs and checked against the song size limit', async () => {
+    const limits = { maxFiles: 1, maxFileSizeBytes: 5 };
+    const big = new File(['123456'], 'loud.mp3');
+    const error = await expectError(
+      () => validateInputs([big], limits, undefined, 'Song'),
+      'E_FILE_TOO_LARGE',
+    );
+    expect(error.message).toContain('Song 1');
+    await expectError(
+      () => validateInputs([], limits, undefined, 'Song'),
+      'E_NO_FILES',
+    );
+  });
+
+  it('checks title, artist and the shape of beat hints', async () => {
+    expect(
+      songFieldsOf(
+        {
+          type: 'file',
+          title: 'Sunrise',
+          artist: 'Band',
+          beats: { beats: [1] },
+        },
+        0,
+        's',
+      ),
+    ).toEqual({ title: 'Sunrise', artist: 'Band', hints: { beats: [1] } });
+    expect(songFieldsOf(new Blob(['a']), 0, 'x')).toEqual({});
+    const error = await expectError(
+      () => songFieldsOf({ title: '' }, 2, 's3'),
+      'E_INVALID_INPUT',
+      's3',
+    );
+    expect(error.message).toContain('Song 3: title');
+    await expectError(
+      () => songFieldsOf({ beats: [1, 2] }, 0, 's'),
+      'E_INVALID_INPUT',
+      's',
+    );
   });
 });

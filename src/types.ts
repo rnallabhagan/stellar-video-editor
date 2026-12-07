@@ -45,6 +45,36 @@ export interface LoaderInput extends InputBase {
 /** One video from the host. A bare `File` / `Blob` is shorthand for `{ type: 'file', file }`. */
 export type VideoInput = File | Blob | FileInput | UrlInput | LoaderInput;
 
+/** Beat times you already know for a song: the editor then doesn't look for them. */
+export interface BeatHints {
+  /** Every beat, seconds from the start of the audio, ascending. At least 8. */
+  beats: readonly number[];
+  /** Beats that start a bar (each one of `beats`). Default: every 4th beat. */
+  downbeats?: readonly number[];
+  bpm?: number;
+}
+
+/** What the editor shows for a song. */
+export interface SongFields {
+  /** Shown in the music list. Default: the input's `name`. */
+  title?: string;
+  artist?: string;
+  /** Beat times you already know (skips beat detection). */
+  beats?: BeatHints;
+}
+
+/**
+ * One song from the host: the same kinds as a video, plus a title, an
+ * artist and optional beat times. MP3, AAC (M4A), Opus or WAV, up to 10
+ * minutes and 100 MB.
+ */
+export type AudioInput =
+  | File
+  | Blob
+  | (FileInput & SongFields)
+  | (UrlInput & SongFields)
+  | (LoaderInput & SongFields);
+
 /** What the editor asks the host's picker for (`onRequestFiles`, `onRequestMusic`). */
 export interface MediaRequest {
   kind: 'video' | 'audio';
@@ -63,6 +93,10 @@ export interface InputLimits {
   maxFileSizeBytes?: number;
   /** Longer videos are left out (E_FILE_TOO_LARGE). At most 3600, the default. */
   maxDurationSec?: number;
+  /** Longer songs are refused (E_FILE_TOO_LARGE). At most 600, the default. */
+  maxAudioDurationSec?: number;
+  /** Bigger song files are refused. At most 100 MB, the default. */
+  maxAudioSizeBytes?: number;
 }
 
 export type EditorErrorCode =
@@ -107,6 +141,12 @@ export interface EditorConfig {
   fileName?: string;
   /** Limits the host may lower (never raise). */
   limits?: InputLimits;
+  /**
+   * Your songs, offered under "Your music" from the start (at most 10).
+   * Each is read and analysed in the background once the edit is made;
+   * one that can't be used goes to `onError` with its `inputId`.
+   */
+  music?: readonly AudioInput[];
 }
 
 /** The exported video, as `onExport` receives it. */
