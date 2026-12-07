@@ -1,0 +1,126 @@
+// The e2e host page: mounts the built package the way a host app does.
+// Tests drive it through window.harness (page.evaluate).
+import {
+  createStellarEditor,
+  isEditorError,
+  isEditorSupported,
+} from '/dist/index.js';
+
+const CDN = 'http://localhost:4311';
+
+/** A short-lived token from the app server, fetched again when it runs out. */
+async function freshToken() {
+  const response = await fetch('/token');
+  const { token } = await response.json();
+  harness.tokensFetched += 1;
+  return token;
+}
+
+/** Turns a test's input spec (plain JSON) into a VideoInput. */
+async function toInput(spec) {
+  const at = path => (spec.cdn ? CDN : '') + path;
+  switch (spec.kind) {
+    case 'file': {
+      const blob = await (await fetch(spec.path)).blob();
+      return new File([blob], spec.path.split('/').pop(), { type: blob.type });
+    }
+    case 'url': {
+      const input = {
+        type: 'url',
+        url: new URL(at(spec.path), location.href).href,
+      };
+      if (spec.id) input.id = spec.id;
+      if (spec.token) {
+        // A new token whenever the old one is refused: the editor calls this
+        // before every request.
+        let token = null;
+        let uses = 0;
+        input.headers = async () => {
+          if (!token || uses >= spec.token) {
+            token = await freshToken();
+            uses = 0;
+          }
+          uses += 1;
+          return { Authorization: `Bearer ${token}` };
+        };
+      }
+      return input;
+    }
+    case 'loader':
+      return {
+        type: 'loader',
+        name: spec.path.split('/').pop(),
+        ...(spec.id ? { id: spec.id } : {}),
+        load: async signal => {
+          harness.loads += 1;
+          return (await fetch(spec.path, { signal })).blob();
+        },
+      };
+    default:
+      throw new Error(`unknown input kind ${spec.kind}`);
+  }
+}
+
+const describe = error =>
+  isEditorError(error)
+    ? {
+        code: error.code,
+        message: error.message,
+        inputId: error.inputId ?? null,
+      }
+    : { code: null, message: String(error), inputId: null };
+
+const harness = {
+  supported: isEditorSupported(),
+  editor: null,
+  events: [],
+  exports: [],
+  loads: 0,
+  tokensFetched: 0,
+
+  /** Mounts the editor; resolves once it is mounted (not made). */
+  async mount({ inputs, config = {} }) {
+    const files = await Promise.all(inputs.map(toInput));
+    const element = document.getElementById('editor');
+    this.editor = createStellarEditor(element, {
+      files,
+      config: { quality: '720p', lengthSec: 15, ...config },
+      onExport: async result => {
+        const response = await fetch(
+          `/__export?name=${encodeURIComponent(result.fileName)}`,
+          { method: 'POST', body: result.blob },
+        );
+        if (!response.ok) throw new Error('could not save the export');
+        this.exports.push({
+          fileName: result.fileName,
+          durationSec: result.durationSec,
+          width: result.width,
+          height: result.height,
+          size: result.blob.size,
+        });
+      },
+      onClose: event => {
+        this.events.push({
+          type: 'close',
+          reason: event.reason,
+          error: event.error ? describe(event.error) : null,
+        });
+      },
+      onError: error => this.events.push({ type: 'error', ...describe(error) }),
+    });
+  },
+
+  destroy() {
+    this.editor?.destroy();
+    this.editor = null;
+  },
+
+  closes() {
+    return this.events.filter(e => e.type === 'close');
+  },
+  errors() {
+    return this.events.filter(e => e.type === 'error');
+  },
+};
+
+window.harness = harness;

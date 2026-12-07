@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Stellar editor e2e host</title>
+    <style>
+      /* A host page with its own look: the editor mustn't change it. */
+      body {
+        margin: 0;
+        font-family: Georgia, serif;
+        background: rgb(250, 240, 230);
+      }
+      #editor {
+        position: fixed;
+        inset: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="editor"></div>
+    <script type="module" src="/harness.js"></script>
+  </body>
+</html>

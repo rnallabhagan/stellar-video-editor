@@ -4,6 +4,7 @@
  */
 import {
   createContext,
+  useCallback,
   useContext,
   useMemo,
   type ReactElement,
@@ -33,8 +34,11 @@ export type ViewState = {
   past: EditorView[];
   /** "Discard this edit?" is open; answering resolves the close request. */
   discardAsk: ((discard: boolean) => void) | null;
-  /** Counts the host's export() calls; Edit video opens Export on each. */
-  exportRequests: number;
+  /**
+   * The host called export(): Edit video opens Export as soon as it can
+   * (the edit is made and its preview ready), then clears this.
+   */
+  exportAsked: boolean;
   go: (view: EditorView, options?: { replace?: boolean }) => void;
   /** The previous view, or Edit video when there is none. */
   back: () => void;
@@ -47,7 +51,7 @@ export function createViewStore(initial: EditorView): ViewStoreApi {
     view: initial,
     past: [],
     discardAsk: null,
-    exportRequests: 0,
+    exportAsked: false,
     go: (view, options = {}) =>
       set(state => ({
         view,
@@ -133,9 +137,15 @@ export function useDiscardAsk(): ViewState['discardAsk'] {
   return useStore(useShell().store, s => s.discardAsk);
 }
 
-/** How many times the host asked to export (Edit video opens Export on each). */
-export function useExportRequests(): number {
-  return useStore(useShell().store, s => s.exportRequests);
+/** Whether the host asked to export, and how to mark the request served. */
+export function useExportAsked(): [asked: boolean, served: () => void] {
+  const { store } = useShell();
+  const asked = useStore(store, s => s.exportAsked);
+  const served = useCallback(
+    () => store.setState({ exportAsked: false }),
+    [store],
+  );
+  return [asked, served];
 }
 
 /** Moving between views, and closing the editor. */

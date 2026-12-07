@@ -9,3 +9,8 @@ coverage/
 
 # Copied from node_modules by `yarn assets`
 public-assets/models/vision_wasm_*
+
+# Playwright output
+e2e/.output/
+e2e/.results/
+playwright-report/

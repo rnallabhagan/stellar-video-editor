@@ -160,7 +160,8 @@ export function createAudioOut(): AudioOut {
         }
         gain.connect(master as GainNode);
         gains.push(gain);
-        void feed(piece, mine, gain);
+        // A piece stopped by pause or dispose (its file closed) just ends.
+        feed(piece, mine, gain).catch(() => undefined);
       }
       // Until the sound clock runs, the picture waits for the planned start.
       const latency = ctx.outputLatency || ctx.baseLatency || 0;

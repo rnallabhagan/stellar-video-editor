@@ -28,6 +28,8 @@ export interface MediaLibrary {
   nameOf(uri: string): Promise<string | null>;
   /** The uris that can be read now (all known ones: the host's files stay in memory). */
   requestAccess(uris: readonly string[]): Promise<string[]>;
+  /** Forgets one video (it can't be used, e.g. it's too long). */
+  remove(uri: string): void;
   /** Forgets every video (the editor is closing). */
   clear(): void;
 }
@@ -84,6 +86,16 @@ export function createHostMediaLibrary(
 
     async requestAccess(uris) {
       return uris.filter(uri => fileOf(uri) !== undefined);
+    },
+
+    remove(uri) {
+      const file = fileOf(uri);
+      if (!file) return;
+      files.delete(uri.slice(HOST_URI_PREFIX.length));
+      for (const [blob, id] of idOf) {
+        if (HOST_URI_PREFIX + id === uri) idOf.delete(blob);
+      }
+      if (isRemote(file)) file.reader.close?.();
     },
 
     clear() {

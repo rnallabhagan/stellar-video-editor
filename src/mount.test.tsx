@@ -1,5 +1,16 @@
-import { isEditorError } from './errors';
+import { waitFor } from '@testing-library/react';
+import { isEditorError, type EditorError } from './errors';
 import { createStellarEditor } from './mount';
+
+// jsdom can't decode video: a file's length is its byte count, in minutes.
+vi.mock('./media/probe/probe', () => ({
+  probeBlob: (file: Blob) =>
+    Promise.resolve({ durationSec: file.size * 60, width: 1920, height: 1080 }),
+}));
+
+vi.mock('./editor/host/fonts', () => ({
+  loadEditorFonts: () => () => undefined,
+}));
 
 const video = (): File => new File(['x'], 'a.mp4', { type: 'video/mp4' });
 
@@ -64,6 +75,28 @@ describe('createStellarEditor', () => {
       expect(isEditorError(error) && error.code).toBe('E_INVALID_INPUT');
       expect(isEditorError(error) && error.inputId).toBe('cloud-1');
       expect(String(error)).not.toContain('x.test');
+    });
+
+    it('leaves out a video longer than maxDurationSec', async () => {
+      const errors: EditorError[] = [];
+      const onClose = vi.fn();
+      const editor = createStellarEditor(document.createElement('div'), {
+        files: [{ type: 'file', id: 'long', file: new File(['xxx'], 'l.mp4') }],
+        config: { limits: { maxDurationSec: 120 } },
+        onError: error => errors.push(error),
+        onClose,
+      });
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+      const event = onClose.mock.calls[0]?.[0] as {
+        reason: string;
+        error?: EditorError;
+      };
+      expect(event.reason).toBe('failed');
+      expect(event.error?.code).toBe('E_FILE_TOO_LARGE');
+      expect(event.error?.inputId).toBe('long');
+      expect(event.error?.message).toContain('120 seconds');
+      expect(errors).toEqual([]);
+      editor.destroy();
     });
   });
 });

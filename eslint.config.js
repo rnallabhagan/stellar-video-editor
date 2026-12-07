@@ -102,7 +102,7 @@ export default tseslint.config(
     rules: reactHooks.configs.recommended.rules,
   },
   {
-    files: ['scripts/**', '*.config.ts', 'vite.aliases.ts'],
+    files: ['scripts/**', 'e2e/**', 'bin/**', '*.config.ts', 'vite.aliases.ts'],
     languageOptions: { globals: globals.node },
   },
 );

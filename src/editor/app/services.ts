@@ -58,6 +58,7 @@ import {
   createWebMediaEngine,
   createWebPlayer,
   faceAssetsAt,
+  workerUrlsAt,
 } from 'stellar-media-web';
 import type { MediaBlob, WebPlayer } from 'stellar-media-web';
 import { createBundledFetcher, isBundled } from '../host/assets';
@@ -184,11 +185,13 @@ export function createServices(
   const mediaLibrary = createHostMediaLibrary();
   const assetsUrl = options.assetsUrl ?? '/stellar/';
   const fetchBundled = createBundledFetcher(assetsUrl);
+  const workerUrls = workerUrlsAt(assetsUrl);
   let disposeMedia = (): void => undefined;
   const makeWebMedia = (): MediaEngine => {
     const web = createWebMediaEngine({
       resolveFile: uri => mediaLibrary.resolve(uri),
       faceAssets: faceAssetsAt(assetsUrl),
+      analyzeWorkerUrl: workerUrls.analyze,
     });
     disposeMedia = () => web.dispose();
     return web;
@@ -234,7 +237,12 @@ export function createServices(
     resolveMediaFile,
     makePlayer:
       options.makePlayer ??
-      (canvas => createWebPlayer({ canvas, resolveFile: resolveMediaFile })),
+      (canvas =>
+        createWebPlayer({
+          canvas,
+          resolveFile: resolveMediaFile,
+          workerUrl: workerUrls.player,
+        })),
     projects,
     analysisCache,
     settings,

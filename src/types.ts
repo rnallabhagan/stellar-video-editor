@@ -50,6 +50,7 @@ export interface InputLimits {
   /** 1–20. Default 20. */
   maxFiles?: number;
   maxFileSizeBytes?: number;
+  /** Longer videos are left out (E_FILE_TOO_LARGE). At most 3600, the default. */
   maxDurationSec?: number;
 }
 
@@ -58,6 +59,7 @@ export type EditorErrorCode =
   | 'E_NO_FILES'
   | 'E_TOO_MANY_FILES'
   | 'E_INVALID_INPUT'
+  /** Over `maxFileSizeBytes`, or longer than `maxDurationSec`. */
   | 'E_FILE_TOO_LARGE'
   | 'E_URI_ACCESS'
   | 'E_DECODE'

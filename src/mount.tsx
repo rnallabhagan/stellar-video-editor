@@ -160,6 +160,25 @@ export function createStellarEditor(
     options.onClose?.(event);
   };
 
+  /** Leaves out a video longer than the host's limit. A video that can't be probed is let through: making the edit reports it. */
+  const checkLength = async (uri: string, input: HostInput): Promise<void> => {
+    let durationSec: number;
+    try {
+      ({ durationSec } = await services.media.probe(uri));
+    } catch {
+      return;
+    }
+    if (durationSec <= limits.maxDurationSec) return;
+    services.mediaLibrary.remove(uri);
+    throw new EditorError(
+      'E_FILE_TOO_LARGE',
+      `Video ${input.index + 1}: it is longer than the limit of ${
+        limits.maxDurationSec
+      } seconds.`,
+      { inputId: input.id },
+    );
+  };
+
   /** Reads inputs into the media library; failures go to onError, one each. */
   const addInputs = async (
     batch: readonly HostInput[],
@@ -178,6 +197,7 @@ export function createStellarEditor(
           name: read.name,
           id: ids[i],
         });
+        await checkLength(uri, input);
         return { uri, name: read.name };
       }),
     );
@@ -296,7 +316,7 @@ export function createStellarEditor(
   return {
     export() {
       if (destroyed) return;
-      views.setState(state => ({ exportRequests: state.exportRequests + 1 }));
+      views.setState({ exportAsked: true });
     },
     requestClose() {
       if (destroyed || closed) return Promise.resolve(true);

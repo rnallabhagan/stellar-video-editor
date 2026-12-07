@@ -10,7 +10,7 @@ import {
 import { useKeyTarget } from '../../app/frame';
 import {
   editIdOf,
-  useExportRequests,
+  useExportAsked,
   useView,
   useViewActions,
 } from '../../app/view';
@@ -1145,11 +1145,6 @@ export function EditVideoScreen(): ReactElement {
     speedKeyRef.current = speedKey;
     cutKeyRef.current = cutKey;
   });
-  // The host's export(): Export opens as if the user pressed it.
-  const exportRequests = useExportRequests();
-  useEffect(() => {
-    if (exportRequests > 0) actionsRef.current.export();
-  }, [exportRequests]);
   const canPlay = player.status === 'ready';
   const canPlayRef = useRef(canPlay);
   useLayoutEffect(() => {
@@ -1197,6 +1192,17 @@ export function EditVideoScreen(): ReactElement {
   // Saving needs every clip's video and the edit on screen.
   const exportable = (): boolean =>
     ready && missing.length === 0 && !opening && pending.length === 0;
+  // The host's export(): Export opens as if the user pressed it, as soon as
+  // it can (a call while the preview still loads waits for it).
+  const [exportAsked, exportServed] = useExportAsked();
+  // As exportable(), which can't run here: `opening` comes later.
+  const canExport =
+    ready && shown && missing.length === 0 && pending.length === 0;
+  useEffect(() => {
+    if (!exportAsked || !canExport) return;
+    exportServed();
+    actionsRef.current.export();
+  }, [exportAsked, canExport, exportServed]);
   const toolIndex =
     tool && tool.kind !== 'text'
       ? tool.clips.findIndex(c => c.id === tool.clipId)

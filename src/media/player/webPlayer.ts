@@ -5,6 +5,7 @@ import type { MediaBlob } from '../probe/probe';
 import { audioPlan } from '../render/audioPlan';
 import { editPlan } from '../render/plan';
 import { toWorker, type WorkerMedia } from '../remote/remoteMedia';
+import { startModuleWorker } from '../workers/workerUrls';
 import type { PlayerRequest, PlayerResponse } from '../workers/playerProtocol';
 import { createAudioOut, type AudioOut, type ClockPoint } from './audioOut';
 import type { PlaybackStats } from './playback';
@@ -65,6 +66,8 @@ export type WebPlayerOptions = {
   resolveFile: (uri: string) => Promise<MediaBlob>;
   /** Record when each frame is shown (checking A/V sync). */
   trace?: boolean;
+  /** The player worker's script (`workerUrlsAt`). */
+  workerUrl?: string;
   /** Tests pass their own. */
   makeWorker?: () => PlayerWorker;
   makeAudio?: () => AudioOut;
@@ -73,12 +76,6 @@ export type WebPlayerOptions = {
 /** A request without its id (per message type: Omit on a union would merge them). */
 type Unnumbered<T> = T extends unknown ? Omit<T, 'id'> : never;
 type NumberedRequest = Extract<PlayerRequest, { id: number }>;
-
-function defaultWorker(): PlayerWorker {
-  return new Worker(new URL('../workers/player.worker.ts', import.meta.url), {
-    type: 'module',
-  });
-}
 
 const absNow = (): number => performance.timeOrigin + performance.now();
 
@@ -95,7 +92,11 @@ export function createWebPlayer({
   canvas,
   resolveFile,
   trace = false,
-  makeWorker = defaultWorker,
+  workerUrl,
+  makeWorker = () => {
+    if (!workerUrl) throw new Error('The player needs its worker’s URL.');
+    return startModuleWorker(workerUrl);
+  },
   makeAudio = createAudioOut,
 }: WebPlayerOptions): WebPlayer {
   const worker = makeWorker();

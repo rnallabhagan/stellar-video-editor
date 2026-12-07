@@ -11,6 +11,7 @@ import {
 import { WEB_ANALYZER_VERSION } from './analysis/analyzerVersion';
 import { errorCodeOf, notYet } from './errors';
 import { probeBlob, type MediaBlob } from './probe/probe';
+import { startModuleWorker } from './workers/workerUrls';
 import { matchFrameIn } from './match/matchFrame';
 import { filterStillOf, thumbnailOf } from './thumbnails/thumbnails';
 import type { FaceAssets } from './analysis/faces/mediapipeFaces';
@@ -54,6 +55,11 @@ export {
 export { gridOf, matchFrameIn } from './match/matchFrame';
 export * from './render/transitionLook';
 export {
+  startModuleWorker,
+  workerUrlsAt,
+  type WorkerUrls,
+} from './workers/workerUrls';
+export {
   stillToSource,
   createTransitionPreview,
   type PreviewFrames,
@@ -72,21 +78,22 @@ export type WebMediaOptions = {
   analyzer?: ClipAnalyzer;
   /** Where the face model is (Advanced mode); without it no faces are looked for. */
   faceAssets?: FaceAssets;
+  /** The analysis worker's script (`workerUrlsAt`); without it analysis runs on this thread. */
+  analyzeWorkerUrl?: string;
 };
 
 /** Default thumbnail width, as on the phone. */
 const THUMB_WIDTH = 320;
 
 /** Analysis in a Web Worker where the browser has them. */
-function defaultAnalyzer(faceAssets?: FaceAssets): ClipAnalyzer {
-  if (typeof Worker === 'undefined') return createInlineAnalyzer();
-  return createWorkerAnalyzer(
-    () =>
-      new Worker(new URL('./workers/analyze.worker.ts', import.meta.url), {
-        type: 'module',
-      }),
-    faceAssets,
-  );
+function defaultAnalyzer(
+  workerUrl: string | undefined,
+  faceAssets?: FaceAssets,
+): ClipAnalyzer {
+  if (typeof Worker === 'undefined' || !workerUrl) {
+    return createInlineAnalyzer();
+  }
+  return createWorkerAnalyzer(() => startModuleWorker(workerUrl), faceAssets);
 }
 
 /**
@@ -100,7 +107,8 @@ export type WebMediaEngine = MediaEngine & { dispose(): void };
 export function createWebMediaEngine({
   resolveFile,
   faceAssets,
-  analyzer = defaultAnalyzer(faceAssets),
+  analyzeWorkerUrl,
+  analyzer = defaultAnalyzer(analyzeWorkerUrl, faceAssets),
 }: WebMediaOptions): WebMediaEngine {
   const listeners = new Set<(event: AnalyzeProgress) => void>();
   // Filter swatches of one frame share one decode.

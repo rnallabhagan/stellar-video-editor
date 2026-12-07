@@ -55,4 +55,17 @@ describe('host media library', () => {
     library.clear();
     expect(await library.requestAccess([uri])).toEqual([]);
   });
+
+  it('forgets one video on remove, and takes the same file again later', async () => {
+    const library = createHostMediaLibrary({ newId: ids() });
+    const file = new File(['a'], 'a.mp4');
+    const uri = await library.add({ file });
+    library.remove(uri);
+    await expect(library.resolve(uri)).rejects.toMatchObject({
+      code: 'E_URI_ACCESS',
+    });
+    expect(await library.nameOf(uri)).toBeNull();
+    const again = await library.add({ file });
+    expect(await library.resolve(again)).toBe(file);
+  });
 });

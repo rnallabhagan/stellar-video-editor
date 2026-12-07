@@ -5,3 +5,6 @@ PLAN.md
 
 # Copied from @mediapipe/tasks-vision by scripts/copy-assets.ts
 public-assets/models/vision_wasm_module_internal.*
+e2e/.output
+e2e/.results
+playwright-report

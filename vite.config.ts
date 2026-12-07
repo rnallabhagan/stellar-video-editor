@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { cpSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import type { OutputAsset, OutputChunk } from 'rolldown';
@@ -36,6 +37,46 @@ function inlineEditorCss(): Plugin {
       entry.code = entry.code.replace(CSS_PLACEHOLDER, () =>
         JSON.stringify(css),
       );
+    },
+  };
+}
+
+/** `new URL("assets/workers/x.js", import.meta.url).href` in the built editor. */
+const WORKER_URL =
+  /new URL\((["'`])(assets\/workers\/[^"'`]+)\1,\s*import\.meta\.url\)\.href/g;
+
+/**
+ * Leaves only the workers' names in the built editor: it loads them from
+ * the host's `assetsUrl`, so a host bundler mustn't also copy them in.
+ */
+function plainWorkerNames(): Plugin {
+  return {
+    name: 'stellar-plain-worker-names',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      for (const file of Object.values(bundle)) {
+        if (file.type === 'chunk' && !file.fileName.startsWith('assets/')) {
+          file.code = file.code.replace(WORKER_URL, (_m, _q, name: string) =>
+            JSON.stringify(name),
+          );
+        }
+      }
+    },
+  };
+}
+
+/**
+ * Puts the editor's files for the host to serve (fonts, music, face
+ * model) into dist/assets, next to the workers: the asset copier copies
+ * that one folder.
+ */
+function shipAssets(): Plugin {
+  return {
+    name: 'stellar-ship-assets',
+    apply: 'build',
+    closeBundle() {
+      cpSync('public-assets', 'dist/assets', { recursive: true });
     },
   };
 }
@@ -88,6 +129,8 @@ export default defineConfig(({ command, mode }) => {
       : [
           react(),
           inlineEditorCss(),
+          plainWorkerNames(),
+          shipAssets(),
           // One bundled .d.ts per public entry: hosts see the API, not internals.
           dts(dtsOptions),
         ],
@@ -109,8 +152,17 @@ export default defineConfig(({ command, mode }) => {
         output: { chunkFileNames: 'editor-[hash].js' },
       },
     },
-    // Workers as ES modules: the analysis worker import()s MediaPipe's loader.
-    worker: { format: 'es' },
+    // Workers as ES modules (the analysis worker import()s MediaPipe's
+    // loader), in their own folder: hosts serve them from `<assetsUrl>workers/`.
+    worker: {
+      format: 'es',
+      rolldownOptions: {
+        output: {
+          entryFileNames: 'assets/workers/[name]-[hash].js',
+          chunkFileNames: 'assets/workers/[name]-[hash].js',
+        },
+      },
+    },
     test: {
       globals: true,
       projects: [

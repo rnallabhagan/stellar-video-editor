@@ -1,14 +1,17 @@
 {
   "name": "@codestellar/stellar-video-editor",
   "version": "0.0.0",
-  "private": true,
   "description": "Embeddable, on-device web video editor: videos in, one MP4 out.",
   "author": "Codestellar Technologies Private Limited <rnallabhagan@codestellartech.com>",
   "license": "UNLICENSED",
   "type": "module",
   "sideEffects": false,
   "files": [
-    "dist"
+    "dist",
+    "bin",
+    "INTEGRATION.md",
+    "SKILL.md",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -24,6 +27,9 @@
     },
     "./package.json": "./package.json"
   },
+  "bin": {
+    "stellar-video-editor-assets": "./bin/copy-assets.mjs"
+  },
   "scripts": {
     "build": "yarn assets && vite build && vite build --mode react",
     "typecheck": "tsc -b",
@@ -34,7 +40,10 @@
     "test:watch": "vitest",
     "size": "node scripts/check-size.ts",
     "verify": "yarn lint && yarn format:check && yarn typecheck && yarn test && yarn build && yarn size",
-    "assets": "node scripts/copy-assets.ts"
+    "assets": "node scripts/copy-assets.ts",
+    "e2e": "yarn build && playwright test",
+    "prepublishOnly": "yarn verify && playwright test",
+    "release": "npm publish"
   },
   "peerDependencies": {
     "react": ">=17"
@@ -48,6 +57,7 @@
     "@eslint/js": "10.0.1",
     "@mediapipe/tasks-vision": "1.2.3",
     "@microsoft/api-extractor": "7.60.2",
+    "@playwright/test": "1.65.2",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
@@ -73,5 +83,8 @@
   },
   "engines": {
     "node": ">= 22.18.0"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
   }
 }

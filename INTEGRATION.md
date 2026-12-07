@@ -1,0 +1,306 @@
+# Integrating the Stellar video editor
+
+`@codestellar/stellar-video-editor` is a video editor that runs inside your web app. You give it videos; it makes an edit cut to music, the user refines it, and you get one MP4 back as a `Blob`. Everything happens on the user's device: nothing is uploaded, and the editor makes no network requests except for its own assets and the video URLs you pass in.
+
+This guide covers installing the package, serving its assets, mounting it (React, Ionic or plain JavaScript), the inputs it takes, the results and errors it gives back, and browser support.
+
+## 1. Install
+
+The package is in Codestellar's private npm registry on GitHub Packages. Add an `.npmrc` next to your `package.json`, with a GitHub token that has `read:packages` access:
+
+```ini
+@codestellar:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${GITHUB_PACKAGES_TOKEN}
+```
+
+Then:
+
+```bash
+npm install @codestellar/stellar-video-editor
+# or: yarn add @codestellar/stellar-video-editor
+```
+
+The React component needs React 17 or later in your app. The editor itself brings its own copy of React, so it doesn't depend on your version, and apps without React can use the plain JavaScript API.
+
+## 2. Serve the editor's assets
+
+The editor loads its workers, fonts, music and face model from your app's own server. Copy them into your public folder:
+
+```bash
+npx stellar-video-editor-assets public/stellar
+```
+
+Run this again after every update of the package, because the worker file names change with each version. A good place is a `postinstall` script:
+
+```json
+{ "scripts": { "postinstall": "stellar-video-editor-assets public/stellar" } }
+```
+
+The editor looks for the assets at `/stellar/` by default. If you serve them somewhere else, pass `config.assetsUrl` (for example `'/static/stellar/'`, or a CDN URL).
+
+| Folder     | Size       | Loaded                                                   |
+| ---------- | ---------- | -------------------------------------------------------- |
+| `workers/` | about 1 MB | when the editor opens                                    |
+| `fonts/`   | 1.3 MB     | when the editor opens                                    |
+| `music/`   | 23 MB      | when a track plays or is exported                        |
+| `models/`  | 18 MB      | only in Advanced mode, the first time it looks for faces |
+
+If you never use Advanced mode, you can leave the face model out with `npx stellar-video-editor-assets public/stellar --no-faces`.
+
+Assets on another origin (a CDN) must be served with CORS headers that allow your app's origin.
+
+**Service workers:** don't precache `music/` or `models/`. Cache them on first use instead.
+
+**No special headers needed.** The editor doesn't need cross-origin isolation (no COOP/COEP headers).
+
+## 3. Mount the editor
+
+### React
+
+```tsx
+import { useRef, useState } from 'react';
+import {
+  StellarEditor,
+  isEditorSupported,
+  type StellarEditorRef,
+} from '@codestellar/stellar-video-editor/react';
+
+function EditVideos({ files }: { files: File[] }) {
+  const [open, setOpen] = useState(false);
+  const editor = useRef<StellarEditorRef>(null);
+
+  if (!isEditorSupported()) return <p>This browser can’t edit videos.</p>;
+  return open ? (
+    <div style={{ position: 'fixed', inset: 0 }}>
+      <StellarEditor
+        ref={editor}
+        files={files}
+        config={{ type: 'reel', lengthSec: 30, quality: '1080p' }}
+        onExport={async ({ blob, fileName }) => {
+          await uploadToYourStorage(blob, fileName);
+        }}
+        onClose={() => setOpen(false)}
+        onError={error => console.warn(error.code, error.message)}
+      />
+    </div>
+  ) : (
+    <button onClick={() => setOpen(true)}>Make a video</button>
+  );
+}
+```
+
+- The editor fills its parent element. Give the parent a real height, for example a full-screen container.
+- `files` and `config` are read once, when the editor mounts. For another edit, remount it (for example with a new `key`).
+- Mount the editor only while it's open. Unmounting it frees its decoders and workers.
+- The ref has `export()`, which opens Export as if the user pressed it, and `requestClose()`. Both are described in section 5.
+
+### Ionic (React)
+
+```tsx
+<IonModal
+  isOpen={open}
+  canDismiss={async () => (await editorRef.current?.requestClose()) ?? true}
+  style={{ '--width': '100%', '--height': '100%' }}
+>
+  {open && (
+    <StellarEditor
+      ref={editorRef}
+      files={files}
+      config={{ type: 'reel' }}
+      onExport={async ({ blob, fileName }) =>
+        uploadToYourStorage(blob, fileName)
+      }
+      onClose={() => setOpen(false)}
+    />
+  )}
+</IonModal>
+```
+
+- Don't put the editor inside a scrolling `IonContent`.
+- Closing goes through `requestClose()`, so a swipe can't close the modal by accident. If the user has an edit on screen, they're asked whether to discard it first.
+
+### Plain JavaScript
+
+```ts
+import {
+  createStellarEditor,
+  isEditorSupported,
+} from '@codestellar/stellar-video-editor';
+
+const editor = createStellarEditor(document.getElementById('editor')!, {
+  files,
+  config: { type: 'reel' },
+  onExport: async ({ blob, fileName }) => uploadToYourStorage(blob, fileName),
+  onClose: ({ reason }) => editor.destroy(),
+  onError: error => console.warn(error.code, error.message),
+});
+
+// Later, from your own UI:
+editor.export();
+await editor.requestClose();
+editor.destroy(); // always call this when you remove the editor
+```
+
+`createStellarEditor` throws an `EditorError` straight away, before anything is shown, if the browser can't run the editor or the input is wrong.
+
+The editor runs inside its own shadow root. Your page's styles don't reach it, and it doesn't change your page: no global styles, no changes to `<html>`, `<body>`, the title or the URL.
+
+## 4. Videos in: `files`
+
+Pass 1 to 20 videos. Each one can be any of these:
+
+| You have                                              | Pass                                                     | Notes                                                                                           |
+| ----------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| A file on the device (file picker, camera, IndexedDB) | the `File` or `Blob` itself, or `{ type: 'file', file }` | Fastest: nothing is copied.                                                                     |
+| A video in cloud storage                              | `{ type: 'url', url }`                                   | Read in pieces with HTTP Range requests, as the editor needs them. It's never downloaded whole. |
+| A video behind your own SDK, auth or encryption       | `{ type: 'loader', name, load }`                         | The editor shows "Loading video n of m" while `load` runs.                                      |
+
+Every input object can also have:
+
+- `id`: your own id. It comes back in errors (`error.inputId`). Pass a stable id to let the editor reuse its analysis of the same video next time.
+- `name`: the name shown in the editor. Default: the file name, or the last part of the URL.
+
+### URL inputs
+
+```ts
+{
+  type: 'url',
+  url: 'https://storage.example.com/videos/beach.mp4',
+  // Static headers, or a function called before every request:
+  headers: async () => ({ Authorization: `Bearer ${await getFreshToken()}` }),
+  credentials: 'omit', // the default; or 'include' for cookies
+  sizeBytes: 123456789, // only needed if Content-Range isn't exposed (see below)
+}
+```
+
+- `https:` and `blob:` URLs only.
+- A headers function is called before every request, so short-lived tokens can be refreshed. Signed URLs must stay valid for the whole editing session, which can be 30 minutes or more.
+- Your storage server must answer Range requests with `206 Partial Content`. A server that ignores Range is still read, but whole (within the size limit).
+- On another origin, your storage needs these CORS headers:
+  - `Access-Control-Allow-Origin: <your app's origin>`
+  - `Access-Control-Allow-Headers: Range, Authorization` (plus any other header you send)
+  - `Access-Control-Expose-Headers: Content-Range`. Without it, pass `sizeBytes`.
+
+If your storage can't meet these, use a `loader` input instead.
+
+### Loader inputs
+
+```ts
+{
+  type: 'loader',
+  name: 'Beach.mp4',
+  load: async (signal: AbortSignal) => {
+    const blob = await mySdk.download(videoId, { signal });
+    return blob;
+  },
+}
+```
+
+`load` is called at most once per mount. Its `signal` aborts when the user cancels, the editor closes or you call `destroy()`.
+
+### Limits
+
+By default the editor takes at most 20 videos, each up to 4 GB and 1 hour long. You can lower these limits, but not raise them:
+
+```ts
+config: { limits: { maxFiles: 10, maxFileSizeBytes: 2 * 1024 ** 3, maxDurationSec: 600 } }
+```
+
+### What the editor promises about your inputs
+
+- It only reads them. It never changes, uploads or revokes anything you pass in, including your `blob:` URLs. It lets go of all of them on `destroy()`.
+- It detects formats from the bytes, not from file names. Supported containers: MP4, MOV, M4V and WebM. Supported codecs: H.264, HEVC (where the browser can decode it), VP9 and AV1, with AAC or Opus audio, or no audio.
+- URLs, headers and tokens stay in memory. They're never stored, logged or put in error messages.
+- If some videos can't be read, the editor carries on with the others and reports each failed one through `onError`. If none can be read, it closes with `reason: 'failed'`.
+
+### Adding clips later
+
+To let the user add clips while editing, pass `onRequestFiles`. The editor calls it when the user presses Add clips; return more `VideoInput`s, or an empty array if the user cancelled. Without `onRequestFiles`, there's no Add clips button.
+
+```tsx
+onRequestFiles={async () => await yourVideoPicker()}
+```
+
+## 5. Results
+
+### `onExport(result)`
+
+```ts
+interface ExportResult {
+  blob: Blob; // MP4: H.264 video, AAC audio
+  fileName: string; // e.g. "Beach day.mp4" (config.fileName sets it)
+  durationSec: number;
+  width: number;
+  height: number;
+}
+```
+
+The editor shows "Finishing…" while the promise you return is pending. If it rejects, the user can try handing the video over again. Without `onExport`, the editor downloads the file instead. Exports are limited to 10 minutes.
+
+### `onClose({ reason, error })`
+
+| `reason`      | When                                                           |
+| ------------- | -------------------------------------------------------------- |
+| `'exported'`  | The user exported and pressed Done.                            |
+| `'user'`      | The user closed the editor, or `requestClose()` was confirmed. |
+| `'cancelled'` | The user cancelled while the edit was being made.              |
+| `'failed'`    | Nothing could be made. `error` says why.                       |
+
+After `onClose`, remove the editor. With React, unmount it; with plain JavaScript, call `destroy()`.
+
+### Control from your app
+
+- `export()` opens Export as if the user pressed it. If the edit is still loading, it waits until it's ready.
+- `requestClose()` asks to close, as the user's Close button does. If an edit is on screen, the user is asked whether to discard it. It resolves `true` if the editor closes.
+- `destroy()` (plain JavaScript only) removes the editor and stops its work. It's safe to call twice.
+
+## 6. Errors
+
+Errors are `EditorError` objects with `code`, `message` and, for errors about one video, `inputId`. Use `isEditorError(value)` to check one. Messages never contain URLs or tokens.
+
+| Code                             | Meaning                                                                  |
+| -------------------------------- | ------------------------------------------------------------------------ |
+| `E_UNSUPPORTED_BROWSER`          | The browser lacks WebCodecs (see section 7).                             |
+| `E_NO_FILES`                     | `files` is empty.                                                        |
+| `E_TOO_MANY_FILES`               | More videos than `maxFiles`.                                             |
+| `E_INVALID_INPUT`                | An input is malformed: bad URL, duplicate `id`, a loader without a name… |
+| `E_FILE_TOO_LARGE`               | Over `maxFileSizeBytes`, or longer than `maxDurationSec`.                |
+| `E_URI_ACCESS`                   | A video couldn't be read (HTTP error, network, a loader that failed).    |
+| `E_DECODE`                       | A video is damaged or can't be decoded.                                  |
+| `E_UNSUPPORTED_CODEC`            | The browser can't decode this video's codec.                             |
+| `E_NO_MOMENTS`                   | Nothing usable was found in the videos.                                  |
+| `E_RENDER`, `E_STALLED`, `E_OOM` | A video couldn't be processed while the edit was made.                   |
+| `E_CANCELLED`                    | Loading was cancelled.                                                   |
+
+`E_NO_ENCODER` and `E_ASSETS` are reserved and not sent yet. Export failures aren't reported to your app: the editor shows them, and the user can try again or try 720p.
+
+## 7. Browser support
+
+The editor needs WebCodecs (`VideoDecoder`, `VideoEncoder`, `AudioDecoder`, `AudioEncoder`), `OffscreenCanvas` and module workers. Check with `isEditorSupported()` before showing the editor.
+
+| Browser                          | Status                                                                                                        |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Chrome / Edge desktop            | Tested                                                                                                        |
+| Safari (WebKit)                  | Tested in Playwright's WebKit on macOS; device testing still to do                                            |
+| Chrome on Android, Safari on iOS | Device testing still to do                                                                                    |
+| Firefox                          | Editing works (Playwright's Firefox on macOS). **Export doesn't work yet**: Firefox has no AAC audio encoder. |
+
+## 8. Configuration reference
+
+All fields are optional. They're read once, when the editor mounts.
+
+| Field         | Values                                                                    | Default                      |
+| ------------- | ------------------------------------------------------------------------- | ---------------------------- |
+| `type`        | `'reel'` (short, cut on the beat) or `'long'` (keeps the story)           | `'reel'`                     |
+| `aspect`      | `'auto'`, `'9:16'`, `'16:9'`, `'1:1'`, `'4:5'`                            | `'auto'` (follows the clips) |
+| `lengthSec`   | `15`, `30`, `60` (reels)                                                  | `30`                         |
+| `style`       | `'action'`, `'people'`, `'scenic'`                                        | `'action'`                   |
+| `quality`     | `'720p'`, `'1080p'`                                                       | `'1080p'`                    |
+| `frameRate`   | `'auto'`, `30`, `60`                                                      | `'auto'` (follows the clips) |
+| `theme`       | `'night'`, `'light'`, `'system'`                                          | `'night'`                    |
+| `editingMode` | `'standard'`, or `'advanced'` (adds face checks: slower, larger download) | `'standard'`                 |
+| `assetsUrl`   | where you serve the assets                                                | `'/stellar/'`                |
+| `fileName`    | the exported file's name, without `.mp4`                                  | the edit's title             |
+| `limits`      | `{ maxFiles, maxFileSizeBytes, maxDurationSec }`                          | 20, 4 GB, 3600 s             |
+
+Third-party software and content included in the package are listed in `THIRD_PARTY_NOTICES.md`.

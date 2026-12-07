@@ -16,3 +16,12 @@ All notable changes to this package are documented here. The format follows [Kee
 - Export hands an in-memory MP4 to `onExport`, then shows "Finishing…" and "Video ready". If `onExport` rejects, the user can try again. Videos longer than 10 minutes can't be exported.
 - `EditorConfig`: type, aspect, length, style, quality, frame rate, theme, editing mode, assets URL, file name and limits.
 - Advanced mode loads the face model and the MediaPipe runtime from `<assetsUrl>models/` the first time it looks for faces. Standard mode never downloads them.
+- `npx stellar-video-editor-assets <folder> [--no-faces]` copies the editor's assets (workers, fonts, music, face model) into the host's public folder. The workers now load from `<assetsUrl>workers/`, like the other assets. Their file names carry the build's hash, and on another origin they start through a small local worker.
+- `config.limits.maxDurationSec` is enforced: a longer video is left out and reported as `E_FILE_TOO_LARGE`.
+- `INTEGRATION.md`, `SKILL.md` and `THIRD_PARTY_NOTICES.md` ship with the package.
+- Playwright end-to-end tests (`yarn e2e`) in Chromium and, with `E2E_WEBKIT=1`, WebKit.
+
+### Fixed
+
+- `export()` called while the edit's preview was still loading was ignored. Export now opens as soon as it can.
+- Closing the editor while its sound was playing left an unhandled "Input has been disposed" error on the page.

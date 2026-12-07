@@ -1,0 +1,229 @@
+import { expect, test } from '@playwright/test';
+import {
+  VIDEOS,
+  closes,
+  editorReady,
+  errors,
+  expectGoodExport,
+  exportVideo,
+  mount,
+  readLog,
+  resetLog,
+  sizeOf,
+  watchProblems,
+} from './helpers';
+
+const files = [VIDEOS.a, VIDEOS.b, VIDEOS.c].map(v => ({
+  kind: 'file' as const,
+  path: v.path,
+}));
+
+test.describe('a host page', () => {
+  test('files in, one MP4 out, with no COOP/COEP and the page untouched', async ({
+    page,
+  }) => {
+    const problems = watchProblems(page);
+    const response = await page.goto('/');
+    expect(response?.headers()['cross-origin-opener-policy']).toBeUndefined();
+    expect(response?.headers()['cross-origin-embedder-policy']).toBeUndefined();
+    const pageLook = () =>
+      page.evaluate(() => ({
+        isolated: window.crossOriginIsolated,
+        bg: getComputedStyle(document.body).backgroundColor,
+        font: getComputedStyle(document.body).fontFamily,
+        headStyles: document.head.querySelectorAll('style, link').length,
+        htmlAttrs: document.documentElement.getAttributeNames().join(','),
+      }));
+    const before = await pageLook();
+    expect(before.isolated).toBe(false);
+    expect(await page.evaluate(() => window.harness.supported)).toBe(true);
+
+    await mount(page, files, { frameRate: 30 });
+    await editorReady(page);
+    expect(await pageLook()).toEqual(before);
+
+    const facts = await exportVideo(page);
+    expect(facts.height).toBe(720);
+    await expectGoodExport(facts, 30);
+    expect(await errors(page)).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+
+  test('cancelling while the edit is made closes with "cancelled"', async ({
+    page,
+  }) => {
+    // Slow answers keep the editor reading long enough to cancel.
+    await mount(page, [
+      { kind: 'url', path: `${VIDEOS.a.path}?slow=1500` },
+      { kind: 'url', path: `${VIDEOS.b.path}?slow=1500` },
+      { kind: 'url', path: `${VIDEOS.c.path}?slow=1500` },
+    ]);
+    const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
+    await expect(cancel).toBeVisible({ timeout: 30_000 });
+    await cancel.click();
+    await expect
+      .poll(async () => (await closes(page)).map(c => c.reason))
+      .toEqual(['cancelled']);
+  });
+
+  test('closing an edit asks to discard it first', async ({ page }) => {
+    await mount(page, files.slice(0, 2));
+    await editorReady(page);
+
+    const asked = page.evaluate(() => window.harness.editor?.requestClose());
+    const discard = page.getByRole('dialog', { name: 'Discard this edit?' });
+    await expect(discard).toBeVisible();
+    await discard.getByRole('button', { name: 'Keep editing' }).click();
+    expect(await asked).toBe(false);
+    expect(await closes(page)).toEqual([]);
+
+    const again = page.evaluate(() => window.harness.editor?.requestClose());
+    await discard.getByRole('button', { name: 'Discard', exact: true }).click();
+    expect(await again).toBe(true);
+    expect((await closes(page)).map(c => c.reason)).toEqual(['user']);
+  });
+
+  test('mounts and unmounts 5 times, leaving no workers or elements behind', async ({
+    page,
+  }) => {
+    const problems = watchProblems(page);
+    await page.goto('/');
+    for (let round = 1; round <= 5; round++) {
+      await page.evaluate(spec => window.harness.mount(spec), {
+        inputs: files.slice(0, 2),
+        config: {},
+      });
+      await editorReady(page);
+      expect(page.workers().length).toBeGreaterThan(0);
+      await page.evaluate(() => window.harness.destroy());
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => document.getElementById('editor')?.childElementCount,
+          ),
+        )
+        .toBe(0);
+      await expect.poll(() => page.workers().length).toBe(0);
+    }
+    expect(problems).toEqual([]);
+  });
+});
+
+test.describe('videos by URL', () => {
+  test.beforeEach(async ({ request }) => resetLog(request));
+
+  test('streams from another origin with Range + CORS, each byte once', async ({
+    page,
+    request,
+  }) => {
+    await mount(page, [
+      { kind: 'url', path: VIDEOS.a.path, cdn: true },
+      { kind: 'url', path: VIDEOS.b.path, cdn: true },
+    ]);
+    await editorReady(page);
+    const log = (await readLog(request)).filter(e => e.origin === 'cdn');
+    expect(log.length).toBeGreaterThan(2);
+    for (const entry of log) {
+      expect(entry.range).not.toBeNull();
+      expect(entry.status).toBe(206);
+    }
+    for (const video of [VIDEOS.a, VIDEOS.b]) {
+      const bytes = log
+        .filter(e => e.file === video.file)
+        .reduce((sum, e) => sum + e.bytes, 0);
+      expect(bytes).toBeLessThanOrEqual(sizeOf(video.file) + 1);
+    }
+  });
+
+  test('reads a server without Range support whole, once', async ({
+    page,
+    request,
+  }) => {
+    await mount(page, [
+      { kind: 'url', path: `${VIDEOS.a.path}?no-range` },
+      { kind: 'file', path: VIDEOS.b.path },
+    ]);
+    await editorReady(page);
+    const log = (await readLog(request)).filter(
+      e => e.file.startsWith(VIDEOS.a.file) && e.origin === 'app',
+    );
+    // The page's own fetch of clip-b for the File input isn't counted here.
+    expect(log.map(e => e.status)).toEqual([200]);
+  });
+
+  test('a refused video is reported and the others are edited', async ({
+    page,
+  }) => {
+    await mount(page, [
+      { kind: 'url', path: VIDEOS.a.path },
+      { kind: 'url', path: `${VIDEOS.b.path}?status=403`, id: 'denied' },
+    ]);
+    await editorReady(page);
+    const reported = await errors(page);
+    expect(reported).toHaveLength(1);
+    expect(reported[0]).toMatchObject({
+      code: 'E_URI_ACCESS',
+      inputId: 'denied',
+    });
+    expect(reported[0].message).toContain('403');
+    expect(reported[0].message).not.toContain('localhost');
+    expect(await closes(page)).toEqual([]);
+  });
+
+  test('a short-lived token is refreshed through the headers function', async ({
+    page,
+    request,
+  }) => {
+    // Tokens work for 4 requests; the page gets a new one after 4 uses.
+    await mount(page, [
+      { kind: 'url', path: `${VIDEOS.a.path}?token=1`, token: 4 },
+      { kind: 'url', path: `${VIDEOS.b.path}?token=1`, token: 4 },
+    ]);
+    await editorReady(page);
+    const log = await readLog(request);
+    expect(log.length).toBeGreaterThan(4);
+    expect(log.every(e => e.status === 206)).toBe(true);
+    expect(new Set(log.map(e => e.auth)).size).toBeGreaterThan(1);
+    expect(
+      await page.evaluate(() => window.harness.tokensFetched),
+    ).toBeGreaterThan(1);
+  });
+});
+
+test.describe('other inputs', () => {
+  test('a loader is called once and its video edited', async ({ page }) => {
+    await mount(page, [
+      { kind: 'loader', path: VIDEOS.a.path },
+      { kind: 'loader', path: VIDEOS.b.path },
+    ]);
+    await editorReady(page);
+    expect(await page.evaluate(() => window.harness.loads)).toBe(2);
+  });
+
+  test('file, URL and loader inputs in one edit, exported', async ({
+    page,
+  }) => {
+    await mount(page, [
+      { kind: 'file', path: VIDEOS.a.path },
+      { kind: 'url', path: VIDEOS.b.path, cdn: true },
+      { kind: 'loader', path: VIDEOS.c.path },
+    ]);
+    await editorReady(page);
+    const facts = await exportVideo(page);
+    await expectGoodExport(facts);
+  });
+
+  test('assets on another origin: workers start through a local shim', async ({
+    page,
+  }) => {
+    const problems = watchProblems(page);
+    await mount(page, [files[0], files[1]], {
+      assetsUrl: 'http://localhost:4311/stellar/',
+    });
+    await editorReady(page);
+    const urls = page.workers().map(w => w.url());
+    expect(urls.length).toBeGreaterThan(0);
+    expect(urls.every(url => url.startsWith('blob:'))).toBe(true);
+    expect(problems).toEqual([]);
+  });
+});
