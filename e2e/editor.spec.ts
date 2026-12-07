@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   VIDEOS,
+  type Harness,
   closes,
   editorReady,
   errors,
@@ -247,5 +248,73 @@ test.describe('other inputs', () => {
     const reported = await errors(page);
     expect(reported).toHaveLength(1);
     expect(reported[0].code).toBe('E_ASSETS');
+  });
+});
+
+test.describe('the host’s own picker', () => {
+  test('Add clips asks the host, Cancel stops it, picked clips are added', async ({
+    page,
+  }) => {
+    const problems = watchProblems(page);
+    await mount(
+      page,
+      [
+        { kind: 'file', path: VIDEOS.a.path, id: 'lib-a' },
+        { kind: 'file', path: VIDEOS.b.path, id: 'lib-b' },
+      ],
+      {},
+      { pickWith: true },
+    );
+    await editorReady(page);
+    const addClips = page.getByRole('button', {
+      name: 'Add clips',
+      exact: true,
+    });
+    const waiting = page.getByRole('status').filter({
+      hasText: 'Choosing videos from your library…',
+    });
+    const picks = (): Promise<Harness['picks']> =>
+      page.evaluate(() => window.harness.picks);
+
+    // Cancel: the host's signal aborts and the editor is usable again.
+    await addClips.click();
+    await expect(waiting).toBeVisible();
+    expect(await picks()).toEqual([
+      {
+        kind: 'video',
+        maxCount: 18,
+        selectedIds: ['lib-a', 'lib-b'],
+        aborted: false,
+      },
+    ]);
+    await waiting.getByRole('button', { name: 'Cancel' }).click();
+    await expect(waiting).toBeHidden();
+    expect((await picks())[0].aborted).toBe(true);
+
+    // The host answers with a video from its own API (a URL with headers).
+    await addClips.click();
+    await expect(waiting).toBeVisible();
+    await page.evaluate(() =>
+      window.harness.answerPick?.([
+        { kind: 'url', path: '/videos/clip-c.mov', id: 'lib-c' },
+      ]),
+    );
+    await expect(waiting).toBeHidden();
+    await expect(page.getByText('1 clip added.')).toBeVisible({
+      timeout: 60_000,
+    });
+
+    // The next pick knows what the edit holds; Escape cancels it.
+    await addClips.click();
+    await expect(waiting).toBeVisible();
+    expect((await picks())[2]).toMatchObject({
+      maxCount: 17,
+      selectedIds: ['lib-a', 'lib-b', 'lib-c'],
+    });
+    await page.keyboard.press('Escape');
+    await expect(waiting).toBeHidden();
+    expect((await picks())[2].aborted).toBe(true);
+    expect(await errors(page)).toEqual([]);
+    expect(problems).toEqual([]);
   });
 });

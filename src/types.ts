@@ -45,6 +45,17 @@ export interface LoaderInput extends InputBase {
 /** One video from the host. A bare `File` / `Blob` is shorthand for `{ type: 'file', file }`. */
 export type VideoInput = File | Blob | FileInput | UrlInput | LoaderInput;
 
+/** What the editor asks the host's picker for (`onRequestFiles`, `onRequestMusic`). */
+export interface MediaRequest {
+  kind: 'video' | 'audio';
+  /** How many more items fit: for videos, `maxFiles` minus the clips already in; 1 for audio. */
+  maxCount: number;
+  /** The ids (yours) of items already in the edit, so your picker can mark or hide them. */
+  selectedIds: readonly string[];
+  /** Aborts when the user cancels or the editor closes: close your picker then. */
+  signal: AbortSignal;
+}
+
 /** Limits the host may lower (never raise). */
 export interface InputLimits {
   /** 1–20. Default 20. */

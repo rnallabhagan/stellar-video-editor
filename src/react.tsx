@@ -74,7 +74,8 @@ function StellarEditorInner(
         onClose: event => latest.current.onClose?.(event),
         onError: error => latest.current.onError?.(error),
         onRequestFiles: initial.current.onRequestFiles
-          ? () => latest.current.onRequestFiles?.() ?? Promise.resolve([])
+          ? request =>
+              latest.current.onRequestFiles?.(request) ?? Promise.resolve([])
           : undefined,
       });
     } catch (error) {

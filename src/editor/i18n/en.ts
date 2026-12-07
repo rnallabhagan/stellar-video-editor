@@ -11,6 +11,11 @@ export const strings = {
     keep: 'Keep editing',
     discard: 'Discard',
   },
+  hostPick: {
+    video: 'Choosing videos from your library…',
+    audio: 'Choosing music from your library…',
+    cancel: 'Cancel',
+  },
   loadingVideos: (done: number, total: number): string =>
     `Loading video ${Math.min(done + 1, total)} of ${total}`,
   making: {

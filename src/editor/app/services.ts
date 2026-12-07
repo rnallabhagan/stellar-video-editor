@@ -64,6 +64,7 @@ import {
 import type { MediaBlob, WebPlayer } from 'stellar-media-web';
 import { createBundledFetcher, isBundled } from '../host/assets';
 import { createHostClips, type HostClipsStoreApi } from '../host/hostClips';
+import { createHostPick, type HostPickStoreApi } from '../host/hostPick';
 import {
   createHostMediaLibrary,
   type MediaLibrary,
@@ -146,6 +147,8 @@ export type Services = {
   exportFileName: string | null;
   /** Hands the exported video to the host; null: a download instead. */
   deliverExport: ((result: ExportResult) => Promise<void>) | null;
+  /** The host's picker is open (Add clips, music from the host). */
+  hostPick: HostPickStoreApi;
   /** Tells the host about a problem the user was shown (its onError). */
   reportError: (error: EditorError) => void;
   /** Making a video from picked clips (the Making video screen). */
@@ -270,6 +273,7 @@ export function createServices(
     requestVideos: options.requestVideos ?? null,
     deliverExport: options.deliverExport ?? null,
     reportError: options.reportError ?? (() => undefined),
+    hostPick: createHostPick(),
     exportFileName: options.exportFileName ?? null,
     maker: createVideoMaker({
       media,

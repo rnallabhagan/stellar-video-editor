@@ -5,6 +5,7 @@ import { Dialog } from '../ui/Dialog';
 import { BestPartsScreen } from '../features/best-parts/BestPartsScreen';
 import { EditVideoScreen } from '../features/edit-video/EditVideoScreen';
 import { MakingVideoScreen } from '../features/making-video/MakingVideoScreen';
+import { HostPickCover } from './HostPickCover';
 import { LoadingScreen } from './LoadingScreen';
 import { useDiscardAsk, useView } from './view';
 
@@ -13,7 +14,9 @@ export function EditorScreens(): ReactElement {
   const ask = useDiscardAsk();
   return (
     <>
-      <Screen />
+      <HostPickCover>
+        <Screen />
+      </HostPickCover>
       {ask ? (
         <Dialog
           title={strings.discard.title}

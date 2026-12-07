@@ -122,6 +122,7 @@ describe('validateInputs', () => {
     expect(one({ type: 'file', file, id: 'a' })).toEqual({
       kind: 'blob',
       id: 'a',
+      hostId: 'a',
       index: 0,
       name: 'beach.mp4',
       file,
@@ -193,6 +194,7 @@ describe('validateInputs', () => {
     expect(one({ type: 'loader', load, name: 'Clip', id: 'l' })).toEqual({
       kind: 'loader',
       id: 'l',
+      hostId: 'l',
       index: 0,
       name: 'Clip',
       load,

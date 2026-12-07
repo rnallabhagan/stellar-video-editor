@@ -215,11 +215,35 @@ config: { limits: { maxFiles: 10, maxFileSizeBytes: 2 * 1024 ** 3, maxDurationSe
 
 ### Adding clips later
 
-To let the user add clips while editing, pass `onRequestFiles`. The editor calls it when the user presses Add clips; return more `VideoInput`s, or an empty array if the user cancelled. Without `onRequestFiles`, there's no Add clips button.
+To let the user add clips while editing, pass `onRequestFiles`. The editor calls it when the user presses Add clips. Show your own picker over your own library, and return the chosen videos as `VideoInput`s, or an empty array if the user cancelled. Without `onRequestFiles`, there's no Add clips button.
 
 ```tsx
-onRequestFiles={async () => await yourVideoPicker()}
+onRequestFiles={async ({ maxCount, selectedIds, signal }) => {
+  const picked = await openLibraryPicker({ maxCount, selectedIds, signal });
+  return picked.map(item => ({
+    type: 'loader',
+    id: item.id,
+    name: item.title,
+    // Your own API client, with your own headers and tokens.
+    load: s => myApi.downloadVideo(item.id, { signal: s }),
+  }));
+}}
 ```
+
+The editor passes a `MediaRequest`:
+
+- `kind`: `'video'`.
+- `maxCount`: how many more videos the edit can take (`limits.maxFiles` minus the clips already in it). Don't let the user pick more; extras are refused with `E_TOO_MANY_FILES`.
+- `selectedIds`: the `id`s of the videos already in the edit, so your picker can mark them. Only inputs you gave an `id` are listed.
+- `signal`: aborts when the user presses Cancel in the editor or presses Escape, or the editor closes. Close your picker then. Whatever the promise resolves to after that is ignored.
+
+While the promise is pending, the editor is dimmed with "Choosing videos from your library…" and a Cancel button. It takes no clicks or shortcuts, so your picker can sit on top of it (a modal, a sheet or a new route) and take focus. Only one pick runs at a time.
+
+**Your API, your credentials.** The editor never calls your API itself. Return each video as a `loader` when your own client fetches it (with its own headers, tokens, retries and refresh), or as a `url` with a `headers` function when your storage answers Range requests. A headers function is called before every request, so it can hand out a fresh token each time. Both are read only when the user actually uses that video.
+
+**Large libraries.** The editor only sees the videos the user picks, never your whole library. Your picker should page or virtualise its own list, and return only the picked items. Don't download anything before you return: a `loader` or `url` input is read lazily.
+
+If your picker throws, the editor reports `E_URI_ACCESS` ("Your picker failed.") through `onError` and carries on.
 
 ## 5. Results
 

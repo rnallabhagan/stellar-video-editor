@@ -22,7 +22,10 @@ async function toInput(spec) {
   switch (spec.kind) {
     case 'file': {
       const blob = await (await fetch(spec.path)).blob();
-      return new File([blob], spec.path.split('/').pop(), { type: blob.type });
+      const file = new File([blob], spec.path.split('/').pop(), {
+        type: blob.type,
+      });
+      return spec.id ? { type: 'file', file, id: spec.id } : file;
     }
     case 'url': {
       const input = {
@@ -77,13 +80,38 @@ const harness = {
   exports: [],
   loads: 0,
   tokensFetched: 0,
+  /** What the editor asked the host's picker for, in order. */
+  picks: [],
+  /** Answers the open pick (pickWith: true): resolves with these inputs. */
+  answerPick: null,
 
   /** Mounts the editor; resolves once it is mounted (not made). */
-  async mount({ inputs, config = {} }) {
+  async mount({ inputs, config = {}, pickWith = false }) {
     const files = await Promise.all(inputs.map(toInput));
     const element = document.getElementById('editor');
+    const onRequestFiles = pickWith
+      ? request =>
+          new Promise((resolve, reject) => {
+            const pick = {
+              kind: request.kind,
+              maxCount: request.maxCount,
+              selectedIds: [...request.selectedIds],
+              aborted: false,
+            };
+            this.picks.push(pick);
+            request.signal.addEventListener('abort', () => {
+              pick.aborted = true;
+              reject(request.signal.reason);
+            });
+            this.answerPick = async specs => {
+              this.answerPick = null;
+              resolve(await Promise.all(specs.map(toInput)));
+            };
+          })
+      : undefined;
     this.editor = createStellarEditor(element, {
       files,
+      onRequestFiles,
       config: { quality: '720p', lengthSec: 15, ...config },
       onExport: async result => {
         const response = await fetch(

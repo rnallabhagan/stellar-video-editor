@@ -22,7 +22,8 @@ An on-device video editor for web apps. The host passes videos in; the editor ma
    - `onExport({ blob, fileName, durationSec, width, height })` may return a promise; the editor shows "Finishing…" until it resolves.
    - `onClose({ reason })` gives `'exported' | 'user' | 'cancelled' | 'failed'`; unmount the editor then.
    - `onError(EditorError)` reports problems the editor carried on after, such as one unreadable video.
-7. **Closing from the app** (modal swipe, back button): call `requestClose()`. It asks the user before discarding an edit and resolves `true` if the editor closed.
+7. **Add clips:** pass `onRequestFiles(request)` to show your own picker. Respect `request.maxCount`, mark `request.selectedIds`, and close your picker when `request.signal` aborts. Return `loader` inputs that use your own API client (headers, tokens), or `url` inputs with a `headers` function. Never download before returning.
+8. **Closing from the app** (modal swipe, back button): call `requestClose()`. It asks the user before discarding an edit and resolves `true` if the editor closed.
 
 ## Rules
 

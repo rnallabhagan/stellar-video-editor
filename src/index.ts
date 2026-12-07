@@ -12,6 +12,7 @@ export type {
   InputBase,
   InputLimits,
   LoaderInput,
+  MediaRequest,
   UrlInput,
   VideoInput,
 } from './types';

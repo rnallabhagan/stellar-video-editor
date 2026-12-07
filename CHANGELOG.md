@@ -18,6 +18,7 @@ All notable changes to this package are documented here. The format follows [Kee
 - Advanced mode loads the face model and the MediaPipe runtime from `<assetsUrl>models/` the first time it looks for faces. Standard mode never downloads them.
 - `npx stellar-video-editor-assets <folder> [--no-faces]` copies the editor's assets (workers, fonts, music, face model) into the host's public folder. The workers now load from `<assetsUrl>workers/`, like the other assets. Their file names carry the build's hash, and on another origin they start through a small local worker.
 - `config.limits.maxDurationSec` is enforced: a longer video is left out and reported as `E_FILE_TOO_LARGE`.
+- `onRequestFiles` gets a `MediaRequest` (`kind`, `maxCount`, `selectedIds`, `signal`), so the host's picker can cap the selection, mark the videos already in the edit and close when the editor cancels. While it's open, the editor is dimmed, inert and paused, with a Cancel button (Escape works too). A late answer after Cancel is ignored, and a picker that throws is reported as `E_URI_ACCESS`.
 - `INTEGRATION.md`, `SKILL.md` and `THIRD_PARTY_NOTICES.md` ship with the package.
 - Playwright end-to-end tests (`yarn e2e`) in Chromium and, with `E2E_WEBKIT=1`, WebKit.
 

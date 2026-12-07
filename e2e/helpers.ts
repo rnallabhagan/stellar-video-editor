@@ -4,7 +4,7 @@ import { ALL_FORMATS, BufferSource, Input } from 'mediabunny';
 
 /** An input as the fixture page builds it (see fixtures/page/harness.js). */
 export type InputSpec =
-  | { kind: 'file'; path: string }
+  | { kind: 'file'; path: string; id?: string }
   | {
       kind: 'url';
       path: string;
@@ -62,9 +62,18 @@ export type Harness = {
   exports: ExportFacts[];
   loads: number;
   tokensFetched: number;
+  picks: {
+    kind: string;
+    maxCount: number;
+    selectedIds: string[];
+    aborted: boolean;
+  }[];
+  answerPick: ((specs: InputSpec[]) => Promise<void>) | null;
   mount(spec: {
     inputs: InputSpec[];
     config?: Record<string, unknown>;
+    /** The page answers Add clips with its own picker (window.harness.answerPick). */
+    pickWith?: boolean;
   }): Promise<void>;
   destroy(): void;
 };
@@ -111,10 +120,15 @@ export async function mount(
   page: Page,
   inputs: InputSpec[],
   config: Record<string, unknown> = {},
+  { pickWith = false }: { pickWith?: boolean } = {},
 ): Promise<void> {
   await page.goto('/');
   await page.waitForFunction(() => window.harness !== undefined);
-  await page.evaluate(spec => window.harness.mount(spec), { inputs, config });
+  await page.evaluate(spec => window.harness.mount(spec), {
+    inputs,
+    config,
+    pickWith,
+  });
 }
 
 /** Waits until the edit is made and on screen. */

@@ -51,8 +51,10 @@ export function resolveLimits(limits?: InputLimits): Required<InputLimits> {
   };
 }
 
-/** One validated input, normalised. */
-export type HostInput =
+/** One validated input, normalised. `hostId`: the id the host gave it, if any. */
+export type HostInput = HostInputKind & { hostId?: string };
+
+type HostInputKind =
   | { kind: 'blob'; id: string; index: number; name: string; file: Blob }
   | {
       kind: 'url';
@@ -153,6 +155,14 @@ export function validateInputs(
   };
 
   return files.map((input: unknown, index): HostInput => {
+    const one = readOne(input, index);
+    if (isRecord(input) && typeof input.id === 'string') {
+      return { ...one, hostId: input.id };
+    }
+    return one;
+  });
+
+  function readOne(input: unknown, index: number): HostInputKind {
     if (input instanceof Blob) {
       const id = takeId(undefined, index);
       if (input.size > limits.maxFileSizeBytes) throw tooLarge(index, id);
@@ -212,7 +222,7 @@ export function validateInputs(
         if (sizeBytes !== undefined && sizeBytes > limits.maxFileSizeBytes) {
           throw tooLarge(index, id);
         }
-        const result: HostInput = {
+        const result: HostInputKind = {
           kind: 'url',
           id,
           index,
@@ -242,7 +252,7 @@ export function validateInputs(
       default:
         throw invalid('unknown input type.');
     }
-  });
+  }
 }
 
 /** Resolves with the promise, or rejects with E_CANCELLED as soon as the signal aborts. */

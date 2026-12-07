@@ -1,0 +1,22 @@
+/* Over the editor while the host's picker is open above it. */
+.cover {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-lg);
+  background: color-mix(in srgb, var(--color-bg) 72%, transparent);
+  color: var(--color-text);
+}
+
+.text {
+  font-size: 15px;
+}
+
+/* The editor under the cover: still there, not reachable. */
+.under {
+  display: contents;
+}

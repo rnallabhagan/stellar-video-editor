@@ -640,6 +640,12 @@ export function EditVideoScreen(): ReactElement {
       },
     };
   };
+  // The host's picker opens above the editor: the preview stops.
+  const picking = useStore(services.hostPick, s => s.active !== null);
+  useEffect(() => {
+    if (picking) player.pause();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when picking starts
+  }, [picking]);
   const openTrim = (index: number | null, find: boolean): void => {
     const at = index ?? clipIndexAt(cuts, player.now());
     const clip = clips[at];

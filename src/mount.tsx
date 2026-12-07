@@ -8,6 +8,7 @@ import {
   type CloseEvent,
 } from './editor/app/view';
 import { loadEditorFonts } from './editor/host/fonts';
+import { runHostPick } from './editor/host/hostPick';
 import {
   readInput,
   resolveLimits,
@@ -22,6 +23,7 @@ import type {
   CloseReason,
   EditorConfig,
   ExportResult,
+  MediaRequest,
   VideoInput,
 } from './types';
 
@@ -38,8 +40,12 @@ export interface StellarEditorOptions {
   onClose?: (event: { reason: CloseReason; error?: EditorError }) => void;
   /** A problem the editor carried on after (one video couldn't be read…). */
   onError?: (error: EditorError) => void;
-  /** Add clips: the host picks more videos. Without it, Add clips isn't shown. */
-  onRequestFiles?: () => Promise<readonly VideoInput[]>;
+  /**
+   * Add clips: your picker, shown above the editor, picks more videos.
+   * Resolve with an empty array if the user cancelled. Without it, Add
+   * clips isn't shown.
+   */
+  onRequestFiles?: (request: MediaRequest) => Promise<readonly VideoInput[]>;
 }
 
 export interface StellarEditor {
@@ -179,6 +185,14 @@ export function createStellarEditor(
     );
   };
 
+  /** The host's own id of each video it gave one, by uri (for `selectedIds`). */
+  const hostIds = new Map<string, string>();
+  const hostIdsOf = (uris: readonly string[]): string[] =>
+    uris.flatMap(uri => {
+      const id = hostIds.get(uri);
+      return id === undefined ? [] : [id];
+    });
+
   /** Reads inputs into the media library; failures go to onError, one each. */
   const addInputs = async (
     batch: readonly HostInput[],
@@ -198,6 +212,7 @@ export function createStellarEditor(
           id: ids[i],
         });
         await checkLength(uri, input);
+        if (input.hostId) hostIds.set(uri, input.hostId);
         return { uri, name: read.name };
       }),
     );
@@ -222,17 +237,43 @@ export function createStellarEditor(
       : null,
     requestVideos: options.onRequestFiles
       ? async () => {
-          const more = (await options.onRequestFiles?.()) ?? [];
+          const onRequestFiles = options.onRequestFiles;
+          if (!onRequestFiles) return [];
+          const inEdit = services.chosen.getState().clips;
+          const maxCount = limits.maxFiles - inEdit.length;
+          if (maxCount <= 0) {
+            report(
+              new EditorError(
+                'E_TOO_MANY_FILES',
+                `The edit already has ${limits.maxFiles} videos, the limit.`,
+              ),
+            );
+            return [];
+          }
+          const more =
+            (await runHostPick(
+              services.hostPick,
+              'video',
+              aborter.signal,
+              signal =>
+                onRequestFiles({
+                  kind: 'video',
+                  maxCount,
+                  selectedIds: hostIdsOf(inEdit.map(c => c.uri)),
+                  signal,
+                }),
+            ).catch((error: unknown) => {
+              report(
+                new EditorError('E_URI_ACCESS', 'Your picker failed.', {
+                  cause: error,
+                }),
+              );
+              return null;
+            })) ?? [];
           if (more.length === 0 || destroyed) return [];
           let batch: HostInput[];
           try {
-            batch = validateInputs(more, {
-              ...limits,
-              maxFiles: Math.max(
-                1,
-                limits.maxFiles - services.chosen.getState().clips.length,
-              ),
-            });
+            batch = validateInputs(more, { ...limits, maxFiles: maxCount });
           } catch (error) {
             report(error);
             return [];
