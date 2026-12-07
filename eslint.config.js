@@ -24,7 +24,7 @@ export default tseslint.config(
             },
             {
               group: ['react-router', 'react-router/*'],
-              message: 'The editor is a guest: no routing (PLAN.md §1.4).',
+              message: 'The editor runs inside a host app: no routing.',
             },
           ],
         },

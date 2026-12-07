@@ -19,7 +19,7 @@ export default defineConfig({
     target: 'es2023',
     outDir: 'dist',
     emptyOutDir: true,
-    // Source maps stay out of the published package (PLAN.md §5 Phase 3).
+    // Source maps stay out of the published package.
     sourcemap: false,
     minify: true,
     lib: {

@@ -1,6 +1,6 @@
 /**
  * Fails the build when a published entry is over its gzip budget
- * (PLAN.md §5 Phase 3: editor entry ≤ 1.5 MB gzip, without assets).
+ * (editor entry ≤ 1.5 MB gzip, without assets).
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
