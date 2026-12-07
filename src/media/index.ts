@@ -71,7 +71,9 @@ export {
 
 export {
   analyzeSong,
+  songFacts,
   SONG_ANALYZER_VERSION,
+  type SongFacts,
   type SongAnalysis,
   type SongHooks,
 } from './beats/analyzeSong';

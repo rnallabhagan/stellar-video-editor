@@ -37,6 +37,32 @@ export type SongHooks = {
   hints?: BeatHints;
 };
 
+/** What a song's headers say, read without decoding it. */
+export type SongFacts = { durationSec: number; sizeBytes: number };
+
+/**
+ * A song's length, from its headers only (a few small reads for a URL
+ * song). Rejects when it has no sound or this browser can't decode it.
+ */
+export async function songFacts(file: MediaBlob): Promise<SongFacts> {
+  const input = new Input({ source: sourceOf(file), formats: ALL_FORMATS });
+  try {
+    const track = await input.getPrimaryAudioTrack();
+    if (!track) throw new MediaError('E_DECODE', 'This file has no sound.');
+    if (!(await track.canDecode())) {
+      throw new MediaError(
+        'E_UNSUPPORTED_CODEC',
+        `This browser can't decode ${track.codec ?? 'this'} audio.`,
+      );
+    }
+    return { durationSec: await track.computeDuration(), sizeBytes: file.size };
+  } catch (error) {
+    throw asMediaError(error);
+  } finally {
+    input.dispose();
+  }
+}
+
 /**
  * Finds the beats of a song: decodes it a block at a time (WebCodecs),
  * mixes it to mono at 22.05 kHz and feeds the beat tracker, so memory

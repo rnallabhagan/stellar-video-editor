@@ -245,8 +245,7 @@ export function beatConfidence(env: Float64Array, period: number): number {
 const NO_PULSE = 0.05;
 const FULL_PULSE = 0.35;
 
-/** Below this confidence, cuts don't follow the grid. */
-export const MIN_BEAT_CONFIDENCE = 0.3;
+export { MIN_BEAT_CONFIDENCE } from 'stellar-core/types/music';
 
 export type BeatGridResult = {
   bpm: number;

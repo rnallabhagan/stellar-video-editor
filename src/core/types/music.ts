@@ -1,6 +1,6 @@
 /**
- * A bundled music track and its beat grid. The grid JSON
- * is produced offline by a tool in tools/ and shipped with the audio.
+ * A music track and its beat grid. Bundled tracks ship with the editor,
+ * their grids made offline; the host's songs are analysed when picked.
  */
 export type Track = {
   id: string;
@@ -17,7 +17,30 @@ export type Track = {
   mood?: TrackMood;
   /** Who made it and under which license (Music credits screen). */
   credit?: TrackCredit;
+  /** Where it comes from. Default: bundled with the editor. */
+  source?: 'bundled' | 'host';
+  /** The host's id for the song (host songs), for errors and its picker. */
+  inputId?: string;
+  /** Who made it, as the host names it (host songs). */
+  artist?: string;
+  /**
+   * 0–1: how sure the beats are (host songs; bundled grids are sure).
+   * Below MIN_BEAT_CONFIDENCE, edits cut freely instead of on the beats.
+   */
+  confidence?: number;
+  /** Loudness (RMS, 0–1) per whole second (host songs). */
+  loudness?: number[];
 };
+
+/** Below this confidence, a track's beats aren't followed (free cuts). */
+export const MIN_BEAT_CONFIDENCE = 0.3;
+
+/** The track's beats can be cut on. */
+export function beatsAreSure(track: Track): boolean {
+  return (
+    (track.confidence ?? 1) >= MIN_BEAT_CONFIDENCE && track.beats.length > 1
+  );
+}
 
 /** Music sheet sections, in display order. */
 export const TRACK_MOODS = ['upbeat', 'chill'] as const;

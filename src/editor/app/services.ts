@@ -59,9 +59,21 @@ import {
   createWebMediaEngine,
   createWebPlayer,
   faceAssetsAt,
+  MediaError,
+  songFacts,
   workerUrlsAt,
 } from 'stellar-media-web';
-import type { MediaBlob, WebPlayer } from 'stellar-media-web';
+import type {
+  MediaBlob,
+  SongAnalysis,
+  SongOptions,
+  WebPlayer,
+} from 'stellar-media-web';
+import {
+  createHostMusic,
+  type HostMusic,
+  type SongLimits,
+} from '../host/hostMusic';
 import { createBundledFetcher, isBundled } from '../host/assets';
 import { createHostClips, type HostClipsStoreApi } from '../host/hostClips';
 import { createHostPick, type HostPickStoreApi } from '../host/hostPick';
@@ -149,6 +161,8 @@ export type Services = {
   deliverExport: ((result: ExportResult) => Promise<void>) | null;
   /** The host's picker is open (Add clips, music from the host). */
   hostPick: HostPickStoreApi;
+  /** The host's songs analysed for this editor ("Your music"). */
+  hostMusic: HostMusic;
   /** Tells the host about a problem the user was shown (its onError). */
   reportError: (error: EditorError) => void;
   /** Making a video from picked clips (the Making video screen). */
@@ -175,6 +189,14 @@ export function createServices(
     mode?: EditingMode;
     /** Where the host serves the editor's assets (music). Default `/stellar/`. */
     assetsUrl?: string;
+    /** Finds a song's beats; default: the web media engine's analysis worker. */
+    analyzeSong?: (
+      uri: string,
+      options: SongOptions,
+      onProgress?: (fraction: number) => void,
+    ) => Promise<SongAnalysis>;
+    /** The host's limits for its songs. */
+    songLimits?: SongLimits;
     /** Add clips through the host (see `Services.requestVideos`). */
     requestVideos?: Services['requestVideos'];
     deliverExport?: Services['deliverExport'];
@@ -194,6 +216,10 @@ export function createServices(
   const fetchBundled = createBundledFetcher(assetsUrl);
   const workerUrls = workerUrlsAt(assetsUrl);
   let disposeMedia = (): void => undefined;
+  let analyzeSong =
+    options.analyzeSong ??
+    (() =>
+      Promise.reject(new MediaError('E_DECODE', 'Songs can’t be analysed.')));
   const makeWebMedia = (): MediaEngine => {
     const web = createWebMediaEngine({
       resolveFile: uri => mediaLibrary.resolve(uri),
@@ -201,6 +227,7 @@ export function createServices(
       analyzeWorkerUrl: workerUrls.analyze,
     });
     disposeMedia = () => web.dispose();
+    analyzeSong = options.analyzeSong ?? web.analyzeSong;
     return web;
   };
   const media = options.media ?? makeWebMedia();
@@ -234,6 +261,21 @@ export function createServices(
     edit,
     projectsStore,
     warn: (message, error) => console.warn(message, error),
+  });
+  const hostMusic = createHostMusic({
+    library: mediaLibrary,
+    facts: songFacts,
+    analyze: (uri, songOptions, onProgress) =>
+      analyzeSong(uri, songOptions, onProgress),
+    inUse: () => {
+      const { past, future } = history.getState();
+      return [edit.getState(), ...past, ...future].flatMap(s => [
+        s.trackId,
+        ...(s.timeline ? [s.timeline.music.trackId] : []),
+      ]);
+    },
+    limits: options.songLimits,
+    report: error => options.reportError?.(error),
   });
   const resolveMediaFile = (uri: string): Promise<MediaBlob> =>
     isBundled(uri) ? fetchBundled(uri) : mediaLibrary.resolve(uri);
@@ -274,6 +316,7 @@ export function createServices(
     deliverExport: options.deliverExport ?? null,
     reportError: options.reportError ?? (() => undefined),
     hostPick: createHostPick(),
+    hostMusic,
     exportFileName: options.exportFileName ?? null,
     maker: createVideoMaker({
       media,

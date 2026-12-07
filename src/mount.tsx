@@ -371,6 +371,7 @@ export function createStellarEditor(
       services.maker.getState().cancel();
       root.unmount();
       services.disposeMedia();
+      services.hostMusic.clear();
       services.mediaLibrary.clear();
       removeFonts();
       host.remove();

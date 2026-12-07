@@ -3,11 +3,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   BEAT_RATE,
-  MIN_BEAT_CONFIDENCE,
   OnsetTracker,
   analyzeBeats,
   gridFromEnvelopes,
 } from '../beatTrack';
+import { MIN_BEAT_CONFIDENCE } from 'stellar-core/types/music';
 
 const SR = BEAT_RATE;
 
