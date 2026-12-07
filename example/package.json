@@ -1,0 +1,10 @@
+{
+  "name": "stellar-video-editor-example",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Ionic React PWA host for trying the editor. Never published.",
+  "type": "module",
+  "dependencies": {
+    "@ionic/react": "9.0.15"
+  }
+}

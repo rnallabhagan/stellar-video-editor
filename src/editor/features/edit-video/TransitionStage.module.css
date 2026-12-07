@@ -1,0 +1,60 @@
+/* Web design 07: A's end, the transition, B's start, on the dark viewer. */
+.stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xl);
+  width: 100%;
+  height: 100%;
+}
+
+/* The preview: the edit's shape, as tall as the viewer allows. */
+.big {
+  flex: none;
+  height: min(100cqh, calc((100cqw - 2 * 200px) / var(--ratio)));
+  aspect-ratio: var(--ratio);
+  overflow: hidden;
+  border-radius: var(--radius-hero);
+  background: var(--color-media-bg);
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.small {
+  display: block;
+  height: 45cqh;
+  aspect-ratio: var(--ratio);
+  max-width: 180px;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--color-media-bg);
+}
+
+.small img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (max-width: 1180px) {
+  .side:last-child {
+    display: none;
+  }
+}

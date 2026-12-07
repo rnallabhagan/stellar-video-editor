@@ -23,3 +23,14 @@ yarn verify   # lint, format check, typecheck, tests, build, size budget
 | `yarn test`      | Vitest                                   |
 | `yarn format`    | Prettier                                 |
 | `yarn size`      | Gzip size budget for `dist/`             |
+
+### Try it in a host app
+
+`example/` is an Ionic React PWA that hosts the editor (never published). It is served **without** cross-origin isolation headers, like a typical host page.
+
+```bash
+yarn example:install
+yarn dev            # http://localhost:5174
+```
+
+Pick a few videos, then **Make video**. The page also lists what the browser supports (WebCodecs, codecs) and has **Copy report** for test notes.

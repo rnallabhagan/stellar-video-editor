@@ -1,0 +1,62 @@
+/* Same fonts as the phone app (apps/mobile/android/app/src/main/assets/fonts,
+ * SIL OFL, licences beside the files). Self-hosted: no font service sees
+ * the page. */
+@font-face {
+  font-family: 'Archivo';
+  font-weight: 400;
+  font-display: swap;
+  src: url('/stellar/fonts/Archivo-Regular.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Archivo';
+  font-weight: 500;
+  font-display: swap;
+  src: url('/stellar/fonts/Archivo-Medium.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Archivo';
+  font-weight: 600;
+  font-display: swap;
+  src: url('/stellar/fonts/Archivo-SemiBold.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 500;
+  font-display: swap;
+  src: url('/stellar/fonts/JetBrainsMono-Medium.ttf') format('truetype');
+}
+
+/* Title styles' fonts (packages/core/assets/text/styles.json), under the
+ * names the text renderer uses (fontFamilyOf: the file name). */
+@font-face {
+  font-family: 'Anton-Regular';
+  font-display: block;
+  src: url('/stellar/fonts/Anton-Regular.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Archivo-SemiBold';
+  font-display: block;
+  src: url('/stellar/fonts/Archivo-SemiBold.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'DMSerifDisplay-Regular';
+  font-display: block;
+  src: url('/stellar/fonts/DMSerifDisplay-Regular.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'JetBrainsMono-Medium';
+  font-display: block;
+  src: url('/stellar/fonts/JetBrainsMono-Medium.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'PatrickHand-Regular';
+  font-display: block;
+  src: url('/stellar/fonts/PatrickHand-Regular.ttf') format('truetype');
+}

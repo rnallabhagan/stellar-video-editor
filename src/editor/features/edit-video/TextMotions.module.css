@@ -1,0 +1,84 @@
+/* Quick text animations: one tile each, a tiny looping preview of it. */
+/* Every animation in view at once: an even grid, no hidden overflow. */
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 14px 10px;
+  padding-top: 2px;
+}
+
+.tile {
+  display: grid;
+  flex: none;
+  gap: 6px;
+  justify-items: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.tile:hover {
+  color: var(--color-text);
+}
+
+.tile[aria-checked='true'] {
+  color: var(--color-text);
+}
+
+.tile:focus-visible {
+  outline: none;
+}
+
+.tile:focus-visible .stage {
+  box-shadow: var(--focus-ring);
+}
+
+/* A small dark frame, like the picture the text sits on. */
+.stage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 9 / 8;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-media-bg);
+  transition: border-color 0.15s ease-out, background-color 0.15s ease-out;
+}
+
+.tile:hover .stage {
+  border-color: var(--color-border-strong);
+}
+
+.tile[aria-checked='true'] .stage {
+  border: 2px solid var(--color-accent-fg);
+  background: color-mix(
+    in srgb,
+    var(--color-on-media) 10%,
+    var(--color-media-bg)
+  );
+}
+
+.name {
+  max-width: 100%;
+  overflow: hidden;
+  font: 500 12px/1.3 var(--font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The real text drawing (drawTexts), so a tile moves as the edit will. */
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Circle and Stack loop their real drawing (LayoutSample). */
+.canvas {
+  width: 100%;
+  height: 100%;
+}

@@ -1,0 +1,121 @@
+.bin {
+  grid-area: bin;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--color-border);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-lg) var(--space-md) var(--space-sm) var(--space-xl);
+}
+
+.title {
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.add {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.add:hover {
+  background: var(--color-fill);
+}
+
+.add:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Drop videos here (design 05): a dashed card under the list. */
+.drop {
+  flex: none;
+  margin: var(--space-sm) var(--space-md) var(--space-lg);
+  padding: var(--space-lg) var(--space-md);
+  border: 2px dashed var(--color-border-strong);
+  border-radius: var(--radius-card);
+  color: var(--color-text-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.drop[data-over='true'] {
+  border-color: var(--color-accent-fg);
+  background: var(--color-accent-tint);
+}
+
+.dropTitle {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 var(--space-lg) var(--space-lg);
+  overflow-y: auto;
+  list-style: none;
+}
+
+.row {
+  cursor: grab;
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-xs);
+}
+
+.thumb {
+  flex: none;
+  width: 60px;
+  height: 42px;
+  overflow: hidden;
+  border-radius: var(--radius-block);
+  background: var(--color-media-bg);
+}
+
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  overflow: hidden;
+  font-size: 15px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.meta {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+/* Tablet and narrower: no bin (design 05). */
+@media (max-width: 1179px) {
+  .bin {
+    display: none;
+  }
+}

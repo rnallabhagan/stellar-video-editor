@@ -1,0 +1,36 @@
+.frame {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-media-bg);
+}
+
+.image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Length over footage: light text on the media scrim, monospaced so the
+ * digits don't jump. */
+.badge {
+  position: absolute;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-media-scrim);
+  color: var(--color-on-media);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.3;
+  backdrop-filter: blur(8px);
+}
+
+.bottom-left {
+  left: var(--space-md);
+  bottom: var(--space-md);
+}
+
+.top-right {
+  top: var(--space-lg);
+  right: var(--space-lg);
+}

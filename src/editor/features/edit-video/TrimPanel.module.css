@@ -1,0 +1,115 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.head {
+  padding: var(--space-lg) var(--space-xl) var(--space-md);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.title {
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.subtitle {
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  font: 12px/1.4 var(--font-mono);
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.block {
+  padding: var(--space-lg) var(--space-xl);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.block b {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.block kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 7px;
+  font: 500 12px var(--font-mono);
+}
+
+.answer {
+  display: grid;
+  gap: var(--space-sm);
+  justify-items: start;
+  margin-top: var(--space-md);
+}
+
+.found {
+  color: var(--color-auto-highlight);
+  font: 500 14px var(--font-mono);
+}
+
+.why {
+  color: var(--color-text);
+}
+
+.foot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-xl) var(--space-lg);
+  border-top: 1px solid var(--color-border);
+}
+
+/* Find best part's answer, in the inspector: what and why, then Use it. */
+.suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  margin: var(--space-lg) var(--space-xl);
+  border: 1px solid var(--color-auto-highlight);
+  border-radius: var(--radius-input);
+  background: color-mix(in srgb, var(--color-auto-highlight) 8%, transparent);
+}
+
+.suggestionIcon {
+  flex: none;
+  color: var(--color-auto-highlight);
+}
+
+.suggestionText {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 2px var(--space-sm);
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.suggestionText b {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.suggestionButtons {
+  display: flex;
+  flex: 1 1 100%;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+}

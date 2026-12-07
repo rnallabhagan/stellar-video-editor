@@ -1,0 +1,33 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-md);
+  height: 44px;
+  padding: 0 var(--space-xxl);
+  border: 0;
+  border-radius: var(--radius-pill);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+/* Garnet is a fill only, one per screen, always with onAccent text. */
+.primary {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.primary:hover {
+  background: var(--color-accent-pressed);
+}
+
+.secondary {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.secondary:hover {
+  background: var(--color-surface-high);
+}

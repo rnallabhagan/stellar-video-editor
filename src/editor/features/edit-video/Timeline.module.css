@@ -1,0 +1,754 @@
+/* Timeline (design 05): tool row 52, ruler 26, video lane 64, text 30,
+ * music 42, lane bands padded 6. */
+.timeline {
+  grid-area: timeline;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.tools[hidden] {
+  display: none;
+}
+
+.tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-sm);
+  height: 52px;
+  padding: 0 var(--space-xl);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.snap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.snap > svg {
+  color: var(--color-beat);
+}
+
+.tempo {
+  margin-left: auto;
+  margin-right: var(--space-sm);
+  color: var(--color-text-muted);
+  font: 500 14px var(--font-mono);
+  white-space: nowrap;
+}
+
+.round {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.round:hover:not(:disabled) {
+  background: var(--color-fill);
+}
+
+.round:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.zoom {
+  width: 140px;
+  accent-color: var(--color-accent-fg);
+}
+
+.fit {
+  height: 36px;
+  padding: 0 var(--space-md);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-accent-fg);
+  font: 600 14px var(--font-body);
+  cursor: pointer;
+}
+
+.fit:hover {
+  background: var(--color-fill);
+}
+
+.round:focus-visible,
+.fit:focus-visible,
+.sound:focus-visible,
+.zoom:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 150px minmax(0, 1fr);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.heads {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--color-border);
+}
+
+.rulerHead {
+  flex: none;
+  height: 26px;
+  margin-bottom: 6px;
+}
+
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-sm);
+  height: 42px;
+  margin-bottom: 4px;
+  padding: 0 var(--space-sm) 0 var(--space-lg);
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.videoHead {
+  height: 76px;
+}
+
+.musicHead {
+  height: 54px;
+}
+
+.headName {
+  flex: 1;
+}
+
+.sound {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.sound:hover {
+  background: var(--color-fill);
+  color: var(--color-text);
+}
+
+.scroller {
+  position: relative;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.content {
+  position: relative;
+  min-width: 100%;
+  padding-bottom: var(--space-sm);
+}
+
+/* Drag along the ruler to move the playhead. */
+.ruler {
+  position: relative;
+  height: 26px;
+  margin-bottom: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.mark {
+  position: absolute;
+  top: 2px;
+  padding-left: 4px;
+  border-left: 1px solid var(--color-border-strong);
+  color: var(--color-text-muted);
+  font: 500 12px/20px var(--font-mono);
+  white-space: nowrap;
+}
+
+.band {
+  position: relative;
+  height: 42px;
+  margin: 0 var(--space-sm) 4px 0;
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+
+.videoBand {
+  height: 76px;
+}
+
+.musicBand {
+  height: 54px;
+  overflow: hidden;
+}
+
+/* Split / Delete in the tool row. */
+.tool {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  height: 40px;
+  padding: 0 var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 500 15px var(--font-body);
+  cursor: pointer;
+}
+
+.tool:disabled {
+  cursor: default;
+  color: var(--color-text-faint);
+}
+
+.tool kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  color: var(--color-text-muted);
+  font: 500 11px var(--font-mono);
+}
+
+.tool:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.tools .snap {
+  margin-left: var(--space-sm);
+}
+
+/* The clips' list fills the Video lane; a press on the empty track lets go. */
+.clips {
+  position: absolute;
+  inset: 0;
+}
+
+/* A clip: its picture across the block (design: the same frame repeated). */
+.clip {
+  position: absolute;
+  top: 6px;
+  height: 64px;
+  overflow: hidden;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  background-color: var(--color-media-bg);
+  background-repeat: repeat-x;
+  background-size: auto 100%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.clip:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Picked: a white frame (design 05, state 2). */
+.clip[data-selected='true'] {
+  border: 3px solid var(--color-on-media);
+  z-index: 1;
+}
+
+/* Lifted while dragging: above the others, a little raised. */
+.clip[data-lifted='true'] {
+  z-index: 3;
+  cursor: grabbing;
+  opacity: 0.9;
+  box-shadow: 0 8px 24px var(--color-scrim);
+  transform: translateY(-6px);
+}
+
+/* Where a dragged clip will land (garnet, design 05 state 6). */
+.dropLine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--color-accent-fg);
+  pointer-events: none;
+}
+
+.clipLabel {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  max-width: calc(100% - 12px);
+  overflow: hidden;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-media-scrim);
+  color: var(--color-on-media);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The Text lane: a few rows, then it scrolls. */
+.textBand {
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.text {
+  position: absolute;
+  height: 22px;
+  overflow: hidden;
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--color-beat);
+  border-radius: 7px;
+  background: var(--color-beat-tint);
+  color: var(--color-text);
+  font: 12px/20px var(--font-body);
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: grab;
+  touch-action: none;
+}
+
+/* Its ends resize it. */
+.text::before,
+.text::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: ew-resize;
+}
+
+.text::before {
+  left: 0;
+}
+
+.text::after {
+  right: 0;
+}
+
+.text[data-blank] {
+  border-style: dashed;
+  color: var(--color-text-muted);
+}
+
+.text[data-selected] {
+  z-index: 1;
+  border-width: 2px;
+  border-color: var(--color-text);
+  line-height: 18px;
+}
+
+.text:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.caption {
+  border-color: var(--color-auto-highlight);
+  background: color-mix(in srgb, var(--color-auto-highlight) 14%, transparent);
+}
+
+.track,
+.trackOff {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 4px var(--space-md) 4px var(--space-lg);
+  border-radius: 14px 0 0 14px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 14px;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+.trackOff {
+  color: var(--color-text-muted);
+}
+
+.wave {
+  position: absolute;
+  top: 6px;
+  height: 42px;
+  fill: var(--color-text-faint);
+  opacity: 0.7;
+}
+
+/* The playhead runs through the ruler and every lane. */
+.playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--color-text);
+  pointer-events: none;
+  outline: none;
+}
+
+.knob {
+  position: absolute;
+  top: 3px;
+  left: -7px;
+  width: 16px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--color-text);
+}
+
+.playhead:focus-visible .knob {
+  box-shadow: var(--focus-ring);
+}
+
+/* Tablet: track heads are icons only (design 05). */
+@media (max-width: 1179px) {
+  .body {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+
+  .headName,
+  .head .sound,
+  .snap > span:first-of-type {
+    display: none;
+  }
+
+  .head {
+    justify-content: center;
+    padding: 0;
+  }
+}
+
+/* Narrow: no timeline (design 05 narrow fallback). */
+@media (max-width: 719px) {
+  .timeline {
+    display: none;
+  }
+}
+
+/* A transition on a cut: a small round mark over the join. */
+.cutDot {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1.5px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-accent-fg);
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+/* A plain cut: a small quiet dot, bigger on hover / focus. */
+.cutDot::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.55);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
+}
+
+.cutDot:hover::before,
+.cutDot:focus-visible::before {
+  width: 12px;
+  height: 12px;
+  background: var(--color-on-media);
+}
+
+.cutDot[data-set] {
+  border-color: var(--color-accent-fg);
+  background: var(--color-accent-tint);
+}
+
+.cutDot[data-set]::before {
+  display: none;
+}
+
+/* The open cut: filled garnet with a ring (design 07). */
+.cutDot[data-open] {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-fg);
+}
+
+.cutDot[data-open]::before {
+  background: var(--color-on-accent);
+}
+
+.cutDot:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* The "+" tile after the last clip (Add clips). */
+.addTile {
+  position: absolute;
+  top: 6px;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 64px;
+  padding: 0;
+  border: 1.5px dashed var(--color-border-strong);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.addTile:hover {
+  border-color: var(--color-accent-fg);
+  background: var(--color-fill);
+  color: var(--color-accent-fg);
+}
+
+/* "+ Text" in an empty Text lane. */
+.addText {
+  position: absolute;
+  top: 50%;
+  left: var(--space-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 var(--space-md) 0 var(--space-sm);
+  border: 1px dashed var(--color-beat);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: 500 13px var(--font-body);
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.addText:hover {
+  background: var(--color-beat-tint);
+  color: var(--color-text);
+}
+
+/* The Music lane is one button: click picks, right-click opens the menu. */
+.musicHit {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.musicHit:hover {
+  background: color-mix(in srgb, var(--color-text) 4%, transparent);
+}
+
+.musicBand[data-muted] .wave {
+  opacity: 0.25;
+}
+
+.mutedTag {
+  padding: 1px 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.addMusic {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-accent-fg);
+  font-weight: 500;
+}
+
+.addTile:focus-visible,
+.addText:focus-visible,
+.musicHit:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* A video being added: a quiet tile with a small spinner, then its part. */
+.pending {
+  position: absolute;
+  top: 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 64px;
+  overflow: hidden;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.pending[data-failed] {
+  border-color: color-mix(in srgb, var(--color-danger) 55%, transparent);
+  color: var(--color-danger);
+}
+
+.pendingTop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pendingName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.spinner {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--color-border-strong);
+  border-top-color: var(--color-accent-fg);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Reduce motion: a still dot. */
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    width: 8px;
+    height: 8px;
+    margin: 4px;
+    border: 0;
+    background: var(--color-accent-fg);
+    animation: none;
+  }
+}
+
+.pendingBar {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  left: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-accent-fg);
+  transform-origin: left;
+}
+
+.pendingActions {
+  display: flex;
+  gap: 4px;
+}
+
+.pendingButton {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.pendingButton:hover {
+  background: var(--color-fill);
+}
+
+.pendingButton:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* A part that just joined fades in where its placeholder was. */
+.clip {
+  animation: arrive 0.24s ease-out;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+/* An effect on a clip: a rose bar along the bottom of its block. */
+.effectBar {
+  position: absolute;
+  bottom: 4px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--color-on-media-accent);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.45);
+  pointer-events: none;
+}
+
+/* Cut on the beat: the music's beats on the ruler and the music lane. */
+.beatTick {
+  position: absolute;
+  bottom: 0;
+  width: 2px;
+  height: 7px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--color-accent-fg);
+  pointer-events: none;
+}
+
+.beatLine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--color-accent-fg) 35%, transparent);
+  pointer-events: none;
+}

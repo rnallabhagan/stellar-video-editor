@@ -1,0 +1,112 @@
+/* Export (web design 11): a dialog over the editor. */
+.rows {
+  display: grid;
+  margin-top: var(--space-xl);
+  border-top: 1px solid var(--color-border);
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-md) 0;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 15px;
+}
+
+.row dd {
+  color: var(--color-text-muted);
+  font: 500 13px var(--font-mono);
+  text-align: right;
+}
+
+.label {
+  display: block;
+  margin: var(--space-xl) 0 var(--space-sm);
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-micro);
+  text-transform: uppercase;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.field {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 var(--space-md);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-input);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: 15px var(--font-body);
+}
+
+.field:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.ext {
+  color: var(--color-text-muted);
+  font: 500 14px var(--font-mono);
+}
+
+.note {
+  margin-top: var(--space-md);
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.percent {
+  margin-top: var(--space-xl);
+  font: 500 44px/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The beat rail lights up to the point reached. */
+.rail {
+  height: 6px;
+  margin-top: var(--space-lg);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-beat-tint);
+}
+
+.rail span {
+  display: block;
+  height: 100%;
+  background: var(--color-beat);
+  transition: width 0.2s ease-out;
+}
+
+.savingName {
+  margin-top: var(--space-lg);
+  font-size: 15px;
+}
+
+.facts {
+  margin-top: var(--space-md);
+  color: var(--color-text-muted);
+  font: 500 13px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.failTitle {
+  margin-top: var(--space-lg);
+  font-size: 17px;
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rail span {
+    transition: none;
+  }
+}

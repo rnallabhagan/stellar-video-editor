@@ -1,0 +1,189 @@
+/* Speed's inspector (web design 06). */
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.head {
+  padding: var(--space-lg) var(--space-xl) var(--space-md);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.title {
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.subtitle {
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  font: 12px/1.4 var(--font-mono);
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.block {
+  padding: var(--space-lg) var(--space-xl);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* One speed / Ramp fill the width (design). */
+.modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+}
+
+.section {
+  margin-bottom: var(--space-md);
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-micro);
+  text-transform: uppercase;
+}
+
+.speeds {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-sm);
+}
+
+.speed {
+  height: 40px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: 500 14px var(--font-mono);
+  cursor: pointer;
+}
+
+.speed[aria-checked='true'] {
+  border-color: var(--color-accent-fg);
+  background: var(--color-accent-tint);
+}
+
+.point {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.pointName {
+  font-size: 16px;
+}
+
+.mono {
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  font: 13px var(--font-mono);
+}
+
+.remove {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-sm);
+  height: 44px;
+  padding: 0 var(--space-sm) 0 var(--space-lg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: 600 14px var(--font-body);
+  cursor: pointer;
+}
+
+.remove:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.remove kbd,
+.keys kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 4px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 7px;
+  color: var(--color-text-muted);
+  font: 500 11px var(--font-mono);
+}
+
+.plays {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: 15px;
+}
+
+.brass {
+  color: var(--color-beat);
+}
+
+.note {
+  margin-top: var(--space-xs);
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.snap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin-top: var(--space-lg);
+}
+
+.snapIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--color-beat-tint);
+  color: var(--color-beat);
+}
+
+.snapText {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-sm) var(--space-md);
+  align-items: center;
+  font-size: 14px;
+}
+
+.keys dt {
+  display: flex;
+  gap: 4px;
+}
+
+.foot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-xl) var(--space-lg);
+  border-top: 1px solid var(--color-border);
+}
+
+.foot > button {
+  padding-inline: var(--space-md);
+  white-space: nowrap;
+}

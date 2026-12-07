@@ -1,0 +1,94 @@
+/* The Music lane's picker: a play button and the track on each row. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: min(52vh, 460px);
+  margin: var(--space-lg) calc(-1 * var(--space-sm)) 0;
+  padding: 2px var(--space-sm);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  border-radius: var(--radius-block);
+}
+
+.row:hover,
+.row[data-on] {
+  background: var(--color-fill);
+}
+
+.play {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-left: var(--space-xs);
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.play[aria-pressed='true'] {
+  border-color: var(--color-beat);
+  color: var(--color-beat);
+}
+
+.choice {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-md);
+  min-height: 52px;
+  padding: var(--space-sm) var(--space-md) var(--space-sm) var(--space-xs);
+  border: 0;
+  border-radius: var(--radius-block);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.choice[aria-checked='true'] {
+  color: var(--color-text);
+}
+
+.play:focus-visible,
+.choice:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  font-size: 15px;
+}
+
+.meta {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.check {
+  flex: none;
+  color: var(--color-accent-fg);
+}

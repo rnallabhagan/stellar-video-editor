@@ -1,0 +1,643 @@
+/* Trim (phone Trim, owner 2026-12-02): the clip's whole video with every part of it. */
+.trim {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-height: 0;
+  padding: var(--space-md) var(--space-xl) var(--space-lg);
+  overflow-y: auto;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-lg);
+}
+
+.title {
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.hint {
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.find {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-sm);
+  height: 40px;
+  padding: 0 var(--space-sm) 0 var(--space-md);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 600 14px var(--font-body);
+  cursor: pointer;
+}
+
+.find kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  color: var(--color-text-muted);
+  font: 500 11px var(--font-mono);
+}
+
+.find:focus-visible,
+.box:focus-visible,
+.hit:focus-visible,
+.addHere:focus-visible,
+.quiet:focus-visible,
+.add:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* The strip on a raised band; it scrolls when the video is long. */
+.scroller {
+  flex: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0 0 var(--space-xs);
+  border-radius: 16px;
+  background: var(--color-surface-raised);
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+
+/* Room above for the number tags and each side for the outer grips. */
+.lane {
+  position: relative;
+  height: 68px;
+  margin: 34px 20px 0;
+  box-sizing: content-box;
+  cursor: col-resize;
+  touch-action: pan-x;
+}
+
+.lane,
+.ruler {
+  min-width: calc(100% - 40px);
+}
+
+.strip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--color-media-bg);
+  pointer-events: none;
+}
+
+/* Fixed-width frames, cropped, never stretched. */
+.slot {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 48px;
+  background-position: center;
+  background-size: cover;
+}
+
+.dim {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--color-media-scrim);
+}
+
+/* Part boxes: on footage, so their colours don't follow the theme. */
+.box {
+  position: absolute;
+  top: 0;
+  height: 68px;
+  padding: 0;
+  border: 2px solid
+    color-mix(in srgb, var(--color-on-media-accent) 70%, transparent);
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+
+.box[data-kind='yours'] {
+  border-color: color-mix(
+    in srgb,
+    var(--color-user-highlight) 80%,
+    transparent
+  );
+}
+
+.box[data-kind='spare'] {
+  border: 1.5px dashed
+    color-mix(in srgb, var(--color-on-media) 50%, transparent);
+}
+
+.box[data-kind='spare'][data-selected] {
+  border: 2px dashed var(--color-on-media);
+}
+
+.box:hover {
+  border-color: var(--color-on-media);
+}
+
+/* Number tags sit above their box, never on the picture. */
+.tag {
+  position: absolute;
+  top: -26px;
+  left: -2px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--color-accent-tint);
+  color: var(--color-accent-fg);
+  font: 500 11px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.tagSelected {
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+
+.tagSpare {
+  border: 1px dashed var(--color-text-faint);
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+}
+
+/* The selected box: its touch area reaches 14 px past each edge. */
+.sel {
+  position: absolute;
+  top: 0;
+  height: 68px;
+  z-index: 3;
+  cursor: grab;
+  touch-action: none;
+}
+
+.sel[data-dragging='move'] {
+  cursor: grabbing;
+}
+
+.frame {
+  position: absolute;
+  inset: 0 14px;
+  border: 3px solid var(--color-on-media);
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+.sel[data-stop] .frame {
+  border-color: var(--color-on-media-accent);
+}
+
+.hit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 8px;
+  outline: none;
+}
+
+.hitStart {
+  left: 0;
+  cursor: ew-resize;
+}
+
+.hitEnd {
+  right: 0;
+  cursor: ew-resize;
+}
+
+/* Slim grip tabs, half outside the edge. */
+.tab {
+  position: absolute;
+  top: 18px;
+  display: grid;
+  place-items: center;
+  width: 10px;
+  height: 32px;
+  border-radius: 5px;
+  background: var(--color-on-media);
+  pointer-events: none;
+}
+
+.tabStart {
+  left: 9px;
+}
+
+.tabEnd {
+  right: 9px;
+}
+
+.sel[data-stop='start'] .tabStart,
+.sel[data-stop='end'] .tabEnd {
+  background: var(--color-on-media-accent);
+}
+
+.grip {
+  width: 2px;
+  height: 14px;
+  border-radius: 1px;
+  background: var(--color-media-bg);
+}
+
+/* Find best part: the strongest stretch in blue, with its tag. */
+.best {
+  position: absolute;
+  top: 0;
+  height: 68px;
+  border: 2px solid var(--color-auto-highlight);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-auto-highlight) 18%, transparent);
+  pointer-events: none;
+}
+
+.bestTag {
+  position: absolute;
+  top: -26px;
+  right: -2px;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-auto-highlight);
+  color: var(--color-bg);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Add part here: a small action at the clicked spot, on the strip. */
+.addHere {
+  position: absolute;
+  top: 18px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px 0 10px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: 600 13px var(--font-body);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.28);
+  cursor: pointer;
+}
+
+.ruler {
+  min-width: calc(100% - 40px);
+}
+
+.strip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--color-media-bg);
+  pointer-events: none;
+}
+
+/* Fixed-width frames, cropped, never stretched. */
+.slot {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 48px;
+  background-position: center;
+  background-size: cover;
+}
+
+.dim {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--color-media-scrim);
+}
+
+/* Part boxes: on footage, so their colours don't follow the theme. */
+.box {
+  position: absolute;
+  top: 0;
+  height: 68px;
+  padding: 0;
+  border: 2px solid
+    color-mix(in srgb, var(--color-on-media-accent) 70%, transparent);
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+
+.box[data-kind='yours'] {
+  border-color: color-mix(
+    in srgb,
+    var(--color-user-highlight) 80%,
+    transparent
+  );
+}
+
+.box[data-kind='spare'] {
+  border: 1.5px dashed
+    color-mix(in srgb, var(--color-on-media) 50%, transparent);
+}
+
+.box[data-kind='spare'][data-selected] {
+  border: 2px dashed var(--color-on-media);
+}
+
+.box:hover {
+  border-color: var(--color-on-media);
+}
+
+/* Number tags sit above their box, never on the picture. */
+.tag {
+  position: absolute;
+  top: -26px;
+  left: -2px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--color-accent-tint);
+  color: var(--color-accent-fg);
+  font: 500 11px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.tagSelected {
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+
+.tagSpare {
+  border: 1px dashed var(--color-text-faint);
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+}
+
+/* The selected box: its touch area reaches 14 px past each edge. */
+.sel {
+  position: absolute;
+  top: 0;
+  height: 68px;
+  z-index: 3;
+  cursor: grab;
+  touch-action: none;
+}
+
+.sel[data-dragging='move'] {
+  cursor: grabbing;
+}
+
+.frame {
+  position: absolute;
+  inset: 0 14px;
+  border: 3px solid var(--color-on-media);
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+.sel[data-stop] .frame {
+  border-color: var(--color-on-media-accent);
+}
+
+.hit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 8px;
+  outline: none;
+}
+
+.hitStart {
+  left: 0;
+  cursor: ew-resize;
+}
+
+.hitEnd {
+  right: 0;
+  cursor: ew-resize;
+}
+
+/* Slim grip tabs, half outside the edge. */
+.tab {
+  position: absolute;
+  top: 18px;
+  display: grid;
+  place-items: center;
+  width: 10px;
+  height: 32px;
+  border-radius: 5px;
+  background: var(--color-on-media);
+  pointer-events: none;
+}
+
+.tabStart {
+  left: 9px;
+}
+
+.tabEnd {
+  right: 9px;
+}
+
+.sel[data-stop='start'] .tabStart,
+.sel[data-stop='end'] .tabEnd {
+  background: var(--color-on-media-accent);
+}
+
+.grip {
+  width: 2px;
+  height: 14px;
+  border-radius: 1px;
+  background: var(--color-media-bg);
+}
+
+/* Find best part: the strongest stretch in blue, with its tag. */
+.best {
+  position: absolute;
+  top: 0;
+  height: 68px;
+  border: 2px solid var(--color-auto-highlight);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-auto-highlight) 18%, transparent);
+  pointer-events: none;
+}
+
+.bestTag {
+  position: absolute;
+  top: -26px;
+  right: -2px;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-auto-highlight);
+  color: var(--color-bg);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Add part here: a small action at the clicked spot, on the strip. */
+.addHere {
+  position: absolute;
+  top: 18px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px 0 10px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: 600 13px var(--font-body);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.28);
+  cursor: pointer;
+}
+
+.addHere::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: calc(50% - 5px);
+  border: 5px solid transparent;
+  border-top: 0;
+  border-bottom-color: var(--color-accent);
+}
+
+.ruler {
+  position: relative;
+  height: 22px;
+  margin: var(--space-xs) 20px 0;
+  color: var(--color-text-muted);
+  font: 500 12px var(--font-mono);
+}
+
+.ruler span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.ruler span:first-child {
+  transform: none;
+}
+
+.foot {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 28rem) 1fr;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 44px;
+}
+
+.end {
+  justify-self: end;
+}
+
+/* Start · Kept · End, three columns. */
+.readout {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  text-align: center;
+}
+
+.readout dt {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.readout dd {
+  color: var(--color-text);
+  font: 500 15px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.readout small {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.readout .keptNumber {
+  color: var(--color-accent-fg);
+}
+
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  height: 40px;
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  font: 500 14px var(--font-body);
+  cursor: pointer;
+}
+
+.quiet:hover {
+  background: var(--color-fill);
+}
+
+.danger {
+  color: var(--color-danger);
+}
+
+.link {
+  color: var(--color-accent-fg);
+}
+
+.add {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  height: 40px;
+  padding: 0 var(--space-lg) 0 var(--space-md);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: 600 14px var(--font-body);
+  cursor: pointer;
+}
+
+.add:hover {
+  background: var(--color-accent-pressed);
+}
+
+/* Trim picture's playhead: drag the film to scrub, Play runs from here. */
+.playhead {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--color-text);
+  pointer-events: none;
+  z-index: 3;
+}

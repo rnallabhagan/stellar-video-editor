@@ -1,0 +1,139 @@
+/* Laptop (design 05): bin 248 · viewer · inspector 344, the resize
+ * handle, then the timeline across the full width. */
+.editor {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr) 344px;
+  grid-template-rows:
+    auto minmax(0, 1fr) auto
+    min(var(--timeline-height), calc(100dvh - var(--top-bar-height) - 260px));
+  grid-template-areas:
+    'top top top'
+    'bin viewer inspector'
+    'handle handle handle'
+    'timeline timeline timeline';
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.inspector {
+  grid-area: inspector;
+  min-height: 0;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.timelineSkeleton {
+  grid-area: timeline;
+}
+
+/* Opening (design 05, state 8): spinner, what's happening, a count. */
+.opening {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-sm);
+  color: color-mix(in srgb, var(--color-on-media) 80%, transparent);
+  font-size: 14px;
+}
+
+.count {
+  font: 500 13px var(--font-mono);
+}
+
+.spinner {
+  width: 20px;
+  height: 20px;
+  margin-bottom: var(--space-sm);
+  border: 2px solid color-mix(in srgb, var(--color-on-media) 25%, transparent);
+  border-top-color: var(--color-on-media);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+
+.note {
+  max-width: 30ch;
+  color: color-mix(in srgb, var(--color-on-media) 80%, transparent);
+  font-size: 14px;
+}
+
+/* Videos dragged over the window (design 05 data-drag="files"). */
+.editor {
+  position: relative;
+}
+
+.dropAll {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  border: 3px dashed var(--color-accent-fg);
+  background: color-mix(in srgb, var(--color-bg) 70%, transparent);
+  font-size: 19px;
+  font-weight: 500;
+  pointer-events: none;
+}
+
+/* View → Show clips panel off. */
+.editor[data-bin='hidden'] {
+  grid-template-columns: minmax(0, 1fr) 344px;
+  grid-template-areas:
+    'top top'
+    'viewer inspector'
+    'handle handle'
+    'timeline timeline';
+}
+
+/* Tablet (below 1180): no bin, inspector 300, track heads as icons. */
+@media (max-width: 1179px) {
+  .editor {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-areas:
+      'top top'
+      'viewer inspector'
+      'handle handle'
+      'timeline timeline';
+  }
+}
+
+/* Narrow (below 720): no timeline; watch and change the settings, with a
+ * plain note saying why (design 05, narrow fallback). */
+@media (max-width: 719px) {
+  .editor {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 60dvh auto auto;
+    grid-template-areas:
+      'top'
+      'viewer'
+      'note'
+      'inspector';
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+    align-content: start;
+  }
+
+  .inspector {
+    display: none;
+    border-left: 0;
+  }
+
+  .editor[data-settings='open'] .inspector {
+    display: block;
+  }
+
+  .timelineSkeleton {
+    display: none;
+  }
+}

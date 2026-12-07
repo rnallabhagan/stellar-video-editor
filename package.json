@@ -22,7 +22,11 @@
   },
   "scripts": {
     "build": "vite build",
-    "typecheck": "tsc -b",
+    "dev": "vite --config example/vite.config.ts",
+    "example:install": "yarn --cwd example install --frozen-lockfile",
+    "example:build": "vite build --config example/vite.config.ts",
+    "example:preview": "vite preview --config example/vite.config.ts",
+    "typecheck": "tsc -b && tsc -p example --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -34,9 +38,19 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@microsoft/api-extractor": "7.60.2",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
     "@types/node": "22.20.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
     "eslint": "10.15.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-react-refresh": "0.5.8",
+    "fake-indexeddb": "6.2.7",
     "globals": "17.14.0",
+    "jsdom": "29.1.1",
     "prettier": "2.8.8",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
@@ -46,5 +60,12 @@
   },
   "engines": {
     "node": ">= 22.18.0"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.2.3",
+    "mediabunny": "1.65.2",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "zustand": "5.0.16"
   }
 }

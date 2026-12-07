@@ -1,0 +1,204 @@
+/* Top bar 64 (design 05): logo · name + settings chip · Undo / Redo. */
+.bar {
+  grid-area: top;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-lg);
+  height: var(--top-bar-height);
+  padding: 0 var(--space-xl);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.brand {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  margin-left: calc(-1 * var(--space-sm));
+  border-radius: var(--radius-block);
+}
+
+.brand:focus-visible,
+.chip:focus-visible,
+.round:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.sparkle {
+  color: var(--color-accent-fg);
+}
+
+.wordmark {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-heading);
+}
+
+.middle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+.title {
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  height: 40px;
+  padding: 0 var(--space-md);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-fill);
+  color: var(--color-text);
+  font: 500 14px var(--font-mono);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip:hover,
+.chip[aria-expanded='true'] {
+  background: var(--color-surface-high);
+}
+
+.end {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.round {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.round:hover:not(:disabled) {
+  background: var(--color-fill);
+}
+
+.round:disabled {
+  color: var(--color-text-faint);
+  cursor: default;
+  opacity: 0.6;
+}
+
+.start {
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+}
+
+.menus {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.menuButton {
+  height: 36px;
+  padding: 0 var(--space-md);
+  border: 0;
+  border-radius: var(--radius-block);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: 15px var(--font-body);
+  cursor: pointer;
+}
+
+.menuButton:hover,
+.menuButton[aria-expanded='true'] {
+  background: var(--color-fill);
+  color: var(--color-text);
+}
+
+.menuButton:focus-visible,
+.export:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.divider {
+  width: 1px;
+  height: 28px;
+  margin: 0 var(--space-sm);
+  background: var(--color-border-strong);
+}
+
+/* The one garnet button (design 05: Export, top right). */
+.export {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  height: 44px;
+  padding: 0 var(--space-md) 0 var(--space-lg);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: 600 16px var(--font-body);
+  cursor: pointer;
+}
+
+.export:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.export kbd {
+  display: inline-grid;
+  place-items: center;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--color-on-accent) 45%, transparent);
+  border-radius: 6px;
+  font: 500 12px var(--font-mono);
+}
+
+/* Below 1180 the menus hide (design 05 tablet): their actions have keys. */
+@media (max-width: 1179px) {
+  .menus {
+    display: none;
+  }
+}
+
+/* Narrow (design 05): logo and Export only. */
+@media (max-width: 719px) {
+  .bar {
+    grid-template-columns: 1fr auto;
+    padding: 0 var(--space-lg);
+  }
+
+  .middle,
+  .round,
+  .divider {
+    display: none;
+  }
+}
+
+/* Why Export waits (new clips still being read). */
+.exportNote {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}

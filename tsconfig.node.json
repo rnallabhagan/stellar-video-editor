@@ -16,5 +16,11 @@
     "noUnusedParameters": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["vite.config.ts", "eslint.config.js", "scripts"]
+  "include": [
+    "vite.config.ts",
+    "vite.aliases.ts",
+    "eslint.config.js",
+    "scripts",
+    "example/vite.config.ts"
+  ]
 }

@@ -1,0 +1,31 @@
+/* Same column as Home: 1200 wide including the side padding, centred. */
+.page {
+  width: 100%;
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: var(--space-xxxl) var(--space-huge);
+}
+
+.title {
+  font-size: 44px;
+  line-height: 1.1;
+}
+
+.body {
+  margin-top: var(--space-md);
+  color: var(--color-text-muted);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-xl);
+  color: var(--color-accent-fg);
+  font-weight: 500;
+  border-radius: var(--radius-block);
+}
+
+.link:hover {
+  text-decoration: underline;
+}

@@ -1,0 +1,168 @@
+/* Speed (web design 06): the timeline panel becomes the speed curve. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  height: 100%;
+  min-height: 0;
+  padding: var(--space-md) var(--space-xl) var(--space-lg);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  padding-bottom: var(--space-md);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.title {
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.hint {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  text-align: right;
+}
+
+.shapes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.shape {
+  height: 34px;
+  padding: 0 var(--space-lg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: 500 14px var(--font-body);
+  cursor: pointer;
+}
+
+.shape[aria-checked='true'] {
+  border-color: var(--color-accent-fg);
+  background: var(--color-accent-tint);
+}
+
+.shape:focus-visible,
+.point:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* The curve box is a viewer: dark in both themes (.theme-viewer). */
+.box {
+  position: relative;
+  flex: 1;
+  min-height: 140px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-viewer-bg);
+  color: var(--color-on-media);
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.box[data-mode='one'] {
+  cursor: default;
+}
+
+.frames {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.frames span {
+  flex: 1;
+  border-right: 1px solid rgb(0 0 0 / 0.45);
+  background: var(--color-media-bg) center / cover no-repeat;
+}
+
+/* Frames darkened so the curve reads on any footage. */
+.frames::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(11 8 9 / 0.5);
+}
+
+.svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.beat {
+  stroke: var(--color-beat-dim);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 5;
+}
+
+.guide {
+  stroke: rgb(255 255 255 / 0.32);
+  stroke-width: 1;
+}
+
+.curve {
+  fill: none;
+  stroke: var(--color-beat);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.label {
+  position: absolute;
+  left: 8px;
+  transform: translateY(-50%);
+  color: rgb(255 255 255 / 0.72);
+  font: 500 11px var(--font-mono);
+  pointer-events: none;
+}
+
+/* Points: dark with a brass ring; the selected one brass with a white ring. */
+.point {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  border: 3px solid var(--color-beat);
+  border-radius: 50%;
+  background: var(--color-viewer-bg);
+  cursor: grab;
+}
+
+/* A bigger target than it looks (44 px). */
+.point::before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+}
+
+.point[data-selected='true'] {
+  border-color: var(--color-on-media);
+  background: var(--color-beat);
+}
+
+.point:active {
+  cursor: grabbing;
+}
+
+.box[data-mode='one'] .point {
+  cursor: default;
+}
+
+@media (max-width: 720px) {
+  .hint {
+    display: none;
+  }
+}

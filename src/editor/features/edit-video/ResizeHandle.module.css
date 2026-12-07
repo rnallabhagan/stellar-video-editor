@@ -1,0 +1,43 @@
+/* 10 tall, 22 to grab (design 05); rose on hover. */
+.handle {
+  grid-area: handle;
+  position: relative;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  height: 10px;
+  border-top: 1px solid var(--color-border);
+  cursor: row-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.handle::before {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+
+.grip {
+  width: 44px;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-border-strong);
+  transition: background-color 120ms ease;
+}
+
+.handle:hover .grip,
+.handle:active .grip {
+  background: var(--color-accent-fg);
+}
+
+.handle:focus-visible .grip {
+  background: var(--color-accent-fg);
+  box-shadow: var(--focus-ring);
+}
+
+@media (max-width: 719px) {
+  .handle {
+    display: none;
+  }
+}
