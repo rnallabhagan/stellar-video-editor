@@ -7,7 +7,9 @@ import {
   createInlineAnalyzer,
   createWorkerAnalyzer,
   type ClipAnalyzer,
+  type SongOptions,
 } from './analysis/analyzer';
+import type { SongAnalysis } from './beats/analyzeSong';
 import { WEB_ANALYZER_VERSION } from './analysis/analyzerVersion';
 import { errorCodeOf, notYet } from './errors';
 import { probeBlob, type MediaBlob } from './probe/probe';
@@ -67,6 +69,16 @@ export {
   type TransitionPreview,
 } from './render/transitionPreview';
 
+export {
+  analyzeSong,
+  SONG_ANALYZER_VERSION,
+  type SongAnalysis,
+  type SongHooks,
+} from './beats/analyzeSong';
+export { gridFromHints, type BeatHints } from './beats/hints';
+export type { SongOptions } from './analysis/analyzer';
+export { MIN_BEAT_CONFIDENCE, type BeatGridResult } from './beats/beatTrack';
+
 export type WebMediaOptions = {
   /**
    * Turns a media uri (the app's media library id) into the file to read.
@@ -102,7 +114,19 @@ function defaultAnalyzer(
  * modules (player, exportEdit); the engine's other methods reject with a
  * clear message. `dispose` ends its worker when the editor closes.
  */
-export type WebMediaEngine = MediaEngine & { dispose(): void };
+export type WebMediaEngine = MediaEngine & {
+  dispose(): void;
+  /**
+   * A song's beats, downbeats and loudness, found in the analysis worker
+   * (decoded a block at a time). With usable [SongOptions.hints] the beats
+   * are the host's and only the loudness is measured.
+   */
+  analyzeSong(
+    uri: string,
+    options?: SongOptions,
+    onProgress?: (fraction: number) => void,
+  ): Promise<SongAnalysis>;
+};
 
 export function createWebMediaEngine({
   resolveFile,
@@ -145,6 +169,8 @@ export function createWebMediaEngine({
         { ...DEFAULT_ANALYZE_OPTIONS, ...options },
         emit,
       ),
+    analyzeSong: async (uri, options = {}, onProgress) =>
+      analyzer.analyzeSong(await resolveFile(uri), options, onProgress),
     cancelAnalysis: () => analyzer.cancel(),
     dispose: () => {
       listeners.clear();

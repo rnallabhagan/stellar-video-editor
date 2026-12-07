@@ -20,6 +20,7 @@ describe('engine analysis', () => {
         onProgress({ uri, progress: 0.5, stage: 'frames' });
         return SIGNALS;
       },
+      analyzeSong: () => Promise.reject(new Error('not used')),
       cancel: vi.fn(),
     };
     const media = createWebMediaEngine({
@@ -111,5 +112,46 @@ describe('worker analyzer', () => {
     });
     const error = await job.catch((e: unknown) => e);
     expect(errorCodeOf(error)).toBe('E_CANCELLED');
+  });
+
+  it('analyses songs in the same worker, with hints and progress', async () => {
+    const { worker, sent, reply } = fakeWorker();
+    const analyzer = createWorkerAnalyzer(() => worker);
+    const fractions: number[] = [];
+    const hints = { beats: [0, 0.5, 1] };
+    const song = analyzer.analyzeSong(FILE, { hints, maxSec: 600 }, f =>
+      fractions.push(f),
+    );
+    const clip = analyzer.analyze(
+      'media:1',
+      FILE,
+      DEFAULT_ANALYZE_OPTIONS,
+      () => undefined,
+    );
+    expect(sent[0]).toMatchObject({ type: 'song', id: 1, hints, maxSec: 600 });
+    reply({ type: 'song-progress', id: 1, fraction: 0.5 });
+    const analysis = {
+      bpm: 120,
+      beats: [0.5],
+      downbeats: [0.5],
+      durationSec: 30,
+      confidence: 0.9,
+      loudness: [0.2],
+      analyzerVersion: 1,
+      fromHints: false,
+    };
+    reply({ type: 'song', id: 1, analysis });
+    reply({ type: 'result', id: 2, signals: SIGNALS });
+    expect(await song).toEqual(analysis);
+    expect(fractions).toEqual([0.5]);
+    expect((await clip).uri).toBe('media:1');
+  });
+
+  it('a song that can’t be read rejects with its code', async () => {
+    const { worker, reply } = fakeWorker();
+    const analyzer = createWorkerAnalyzer(() => worker);
+    const song = analyzer.analyzeSong(FILE, {});
+    reply({ type: 'error', id: 1, code: 'E_DECODE', message: 'no sound' });
+    expect(errorCodeOf(await song.catch((e: unknown) => e))).toBe('E_DECODE');
   });
 });

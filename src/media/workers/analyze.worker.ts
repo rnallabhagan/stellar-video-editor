@@ -1,4 +1,5 @@
 import { analyzeBlob } from '../analysis/analyzeBlob';
+import { analyzeSong } from '../beats/analyzeSong';
 import { fromWorker, isRemote } from '../remote/remoteMedia';
 import { sharedFaceFinder } from '../analysis/faces/faceFinder';
 import {
@@ -9,8 +10,9 @@ import { errorCodeOf } from '../errors';
 import type { AnalyzeRequest, AnalyzeResponse } from './protocol';
 
 /**
- * Runs clip analysis off the main thread, so the page stays smooth while
- * videos are decoded. One clip at a time per message; cancel by id. Faces
+ * Runs clip and song analysis off the main thread, so the page stays
+ * smooth while videos and songs are decoded. One file per message; cancel
+ * by id. Faces
  * are found with MediaPipe, loaded from the host's assets on the first clip
  * that looks for faces and kept for the worker's life (only the worker
  * loads it: the page never downloads it).
@@ -34,16 +36,29 @@ scope.onmessage = event => {
     return;
   }
   const { id } = request;
-  if (request.faceAssets) faceAssets = request.faceAssets;
+  if (request.type === 'analyze' && request.faceAssets) {
+    faceAssets = request.faceAssets;
+  }
   const file = fromWorker(request.file);
-  analyzeBlob(request.uri, file, request.options, {
-    onProgress: progress =>
-      scope.postMessage({ type: 'progress', id, event: progress }),
-    isCancelled: () => cancelled.has(id),
-    faceFinder,
-  })
+  const isCancelled = (): boolean => cancelled.has(id);
+  const work: Promise<AnalyzeResponse> =
+    request.type === 'song'
+      ? analyzeSong(file, {
+          hints: request.hints,
+          maxSec: request.maxSec,
+          isCancelled,
+          onProgress: fraction =>
+            scope.postMessage({ type: 'song-progress', id, fraction }),
+        }).then(analysis => ({ type: 'song', id, analysis }))
+      : analyzeBlob(request.uri, file, request.options, {
+          onProgress: progress =>
+            scope.postMessage({ type: 'progress', id, event: progress }),
+          isCancelled,
+          faceFinder,
+        }).then(signals => ({ type: 'result', id, signals }));
+  work
     .then(
-      signals => scope.postMessage({ type: 'result', id, signals }),
+      response => scope.postMessage(response),
       (error: unknown) =>
         scope.postMessage({
           type: 'error',
