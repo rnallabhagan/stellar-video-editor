@@ -11,8 +11,8 @@ import {
   sourceUsAt,
 } from '../plan';
 
-// Ported case for case from the phone's Swift tests (ios/Tests/main.swift:
-// "gains and fades", "Phase 14: speed and ramp steps…", "freeze frame…",
+// Ported case for case from the phone's Swift tests ("gains and fades",
+// "speed and ramp steps…", "freeze frame…",
 // the dips test's end fade): the web lays the edit out like the phone.
 
 /** Swift test helper `clip(id, inSec, len)`. */
@@ -75,7 +75,7 @@ describe('render plan (↔ Swift TransitionPlan)', () => {
     expect(segmentAt([], 0)).toBeNull();
   });
 
-  it('Phase 14: speed and ramp steps set the edit length; pieces add up to whole ms', () => {
+  it('speed and ramp steps set the edit length; pieces add up to whole ms', () => {
     const a = clip('a', 2, 4, {
       speedSteps: [
         { fromSec: 2, toSec: 4, speed: 2 },

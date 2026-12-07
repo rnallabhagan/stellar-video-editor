@@ -1,5 +1,5 @@
 /**
- * The media contract's data types (docs/ARCHITECTURE.md §2): what every
+ * The media contract's data types: what every
  * MediaEngine adapter (phone: stellar-media in Kotlin/Swift; web:
  * stellar-media-web) takes and returns. Shapes are shared by all
  * platforms; changing one is a contract change for every adapter.
@@ -22,7 +22,7 @@ export type ProbeResult = {
   frameRate?: number | null;
 };
 
-/** Error codes native code rejects with (CLAUDE.md §6.1). */
+/** Error codes native code rejects with. */
 export type StellarMediaErrorCode =
   | 'E_URI_ACCESS'
   | 'E_DECODE'
@@ -36,7 +36,7 @@ export type StellarMediaErrorCode =
 
 export type MediaKind = 'video' | 'photo';
 
-/** Sampling settings for analysis (CLAUDE.md §6.2). */
+/** Sampling settings for analysis. */
 export type AnalyzeOptions = {
   sampleFps: number;
   frameWidth: number;
@@ -47,7 +47,7 @@ export type AnalyzeOptions = {
   faces: boolean;
 };
 
-/** Raw per-clip measurements produced by analysis (CLAUDE.md §7). */
+/** Raw per-clip measurements produced by analysis. */
 export type ClipSignals = {
   analyzerVersion: number;
   uri: string;

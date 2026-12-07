@@ -5,7 +5,7 @@ import { clamp, percentile } from './stats';
 export const NEUTRAL = 0.5;
 
 /**
- * Builds a per-clip normalizer (§9.2): norm = clamp((x − p10)/(p95 − p10)).
+ * Builds a per-clip normalizer: norm = clamp((x − p10)/(p95 − p10)).
  *
  * - Flat signal (p95 ≈ p10): NEUTRAL for every window, as the spec says…
  * - …unless it is flat at ~0, meaning the signal is absent (no faces, no

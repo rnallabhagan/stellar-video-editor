@@ -21,7 +21,7 @@ describe('windowStarts', () => {
 });
 
 describe('buildWindows', () => {
-  it('aggregates each signal the way §9.1 says', () => {
+  it('aggregates each signal into its window', () => {
     const s = makeSignals({
       durationSec: 3,
       // frames at 0, 1, 2

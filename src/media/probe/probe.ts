@@ -1,15 +1,14 @@
 import {
   ALL_FORMATS,
-  BlobSource,
   Input,
   UnsupportedInputFormatError,
   type InputVideoTrack,
 } from 'mediabunny';
 import type { ProbeResult } from 'stellar-core/types/media';
 import { MediaError } from '../errors';
+import { sourceOf, type MediaBlob } from '../remote/remoteMedia';
 
-/** A file to read: a File (name, date) or a plain Blob. */
-export type MediaBlob = Blob & { name?: string; lastModified?: number };
+export type { MediaBlob } from '../remote/remoteMedia';
 
 /** Packets sampled to estimate the frame rate (enough for a steady value). */
 const RATE_SAMPLE = 60;
@@ -24,7 +23,7 @@ const RATE_SAMPLE = 60;
  */
 export async function probeBlob(file: MediaBlob): Promise<ProbeResult> {
   const input = new Input({
-    source: new BlobSource(file),
+    source: sourceOf(file),
     formats: ALL_FORMATS,
   });
   try {

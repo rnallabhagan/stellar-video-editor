@@ -1,5 +1,5 @@
 /**
- * Loudness per fixed window (§8): RMS and peak, 0–1. Channels are averaged
+ * Loudness per fixed window: RMS and peak, 0–1. Channels are averaged
  * to mono. The same maths as Android AudioWindows.kt / iOS
  * Core/AudioWindows.swift.
  */

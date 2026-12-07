@@ -48,9 +48,9 @@ export type EditState = {
   timeline: Timeline | null;
   /** Real length of the timeline (can be under the target). */
   durationSec: number;
-  /** Source videos that were moved or deleted (Relink, §11). */
+  /** Source videos that were moved or deleted (Relink). */
   missing: string[];
-  /** Picked photos not yet turned into still videos (Phase 13, Analyzing does it). */
+  /** Picked photos not yet turned into still videos (Analyzing does it). */
   pendingPhotos: string[];
   /** 'reel' = auto highlights on the beat; 'long' = whole clips (YouTube edit). */
   mode: EditMode;
@@ -83,7 +83,7 @@ export type EditActions = {
   /** Undo in Studio: back to an earlier snapshot, exactly (no rebuild). */
   restoreEdit: (snapshot: EditSnapshot) => void;
   /**
-   * New edit from freshly picked videos (and photos, Phase 13), in
+   * New edit from freshly picked videos (and photos), in
    * [clipOrder] (by filming date unless the order was chosen).
    */
   startNew: (
@@ -115,7 +115,7 @@ export type EditActions = {
     missing?: string[],
   ) => void;
   /**
-   * Relink (§11): the lost source [from] was picked again as [to]. Its
+   * Relink: the lost source [from] was picked again as [to]. Its
    * clips keep their place; [signals] (if read) bring back re-scoring.
    */
   relink: (
@@ -146,15 +146,15 @@ export type EditActions = {
    * auto-edit.
    */
   applyClipsWithTrack: (clips: TimelineClip[], trackId: string) => void;
-  /** Text tool (Phase 12): the edit's texts, kept inside the edit. */
+  /** Text tool: the edit's texts, kept inside the edit. */
   setOverlays: (overlays: TextOverlay[]) => void;
-  /** Format tool (Phase 13): the output shape; clips not set fill it. */
+  /** Format tool: the output shape; clips not set fill it. */
   setAspect: (aspect: Aspect) => void;
   /** Music on/off (no music = the clips' own sound at full level). */
   setMusicOff: (off: boolean) => void;
   /** Music muted / unmuted: the track stays, silent (the lane's menu). */
   setMusicMuted: (muted: boolean) => void;
-  /** Duck the music under speech (Phase 15). */
+  /** Duck the music under speech. */
   setDuck: (duck: boolean) => void;
   /**
    * A Short from the long edit being worked on: the highlight engine on
@@ -199,7 +199,7 @@ const initial: EditState = {
 };
 
 /**
- * Re-runs the engine (§9.7) — pure and fast (< 300 ms for 20 clips), never
+ * Re-runs the engine — pure and fast (< 300 ms for 20 clips), never
  * native analysis. No signals → no timeline.
  */
 export function rebuild(
@@ -233,7 +233,7 @@ export function rebuild(
 
 const timelineLength = (t: Timeline): number => editLengthSec(t.clips);
 
-/** Fill focus for a clip: its faces or motion (Phase 13). */
+/** Fill focus for a clip: its faces or motion. */
 const focusFrom =
   (signals: readonly ClipSignals[]) =>
   (clip: TimelineClip): Focus => {
@@ -285,7 +285,7 @@ export type EditStoreApi = StoreApi<EditStore>;
  * (and binds it to React there); tests make their own.
  */
 export function createEditStore(
-  /** The editing mode's features now (CLAUDE.md §1 "Feature modes"). */
+  /** The editing mode's features now (Standard or Advanced). */
   features: () => Features = defaultFeatures,
 ): EditStoreApi {
   return createStore<EditStore>()((set, get) => {

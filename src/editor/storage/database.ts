@@ -1,35 +1,24 @@
 /**
- * The web app's database: IndexedDB in this browser, nothing leaves it.
- * Same records as the phone's SQLite (CLAUDE.md §7), one object store per
- * table. Schema changes are migrations applied in order, like
- * apps/mobile/src/db/migrations.ts: never edit one that has shipped, add a
- * new one.
+ * The editor's database in the host's origin: only the analysis cache, so
+ * the same videos open faster next time. Edits and settings live in memory
+ * for one mount. Schema changes are migrations applied in order: never
+ * edit one that has shipped, add a new one.
  */
 
-export const DB_NAME = 'stellar';
+export const DB_NAME = 'stellar-video-editor';
 
 export const STORES = {
-  projects: 'projects',
   analyses: 'analyses',
-  settings: 'settings',
-  media: 'media',
 } as const;
 
 type Migration = (db: IDBDatabase) => void;
 
 const MIGRATIONS: readonly Migration[] = [
-  // 1 — projects (newest first via updatedAt), analysis cache, settings
+  // 1: analysis results by key; by uri (last name) and age (pruning)
   db => {
-    const projects = db.createObjectStore(STORES.projects, { keyPath: 'id' });
-    projects.createIndex('updatedAt', 'updatedAt');
     const analyses = db.createObjectStore(STORES.analyses, { keyPath: 'key' });
     analyses.createIndex('uri', 'uri');
-    db.createObjectStore(STORES.settings, { keyPath: 'key' });
-  },
-  // 2 — picked videos (media library): name, size, date and, where the
-  // browser gives one, the file handle that reopens it after a reload
-  db => {
-    db.createObjectStore(STORES.media, { keyPath: 'id' });
+    analyses.createIndex('createdAt', 'createdAt');
   },
 ];
 
@@ -84,7 +73,7 @@ export function openStellarDb(
       reject(
         new StorageError(
           'IDB_UPGRADE_BLOCKED',
-          'Another tab has an older version of the app open.',
+          'Another tab has an older version of the editor open.',
         ),
       );
     request.onerror = () =>

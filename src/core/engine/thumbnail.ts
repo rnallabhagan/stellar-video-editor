@@ -2,7 +2,7 @@ import type { TextOverlay, Timeline, TimelineClip } from '../types/timeline';
 import { speedOf } from './edit';
 
 /**
- * Video thumbnail (frame grab, Phase 14): a short timeline around one
+ * Video thumbnail (frame grab): a short timeline around one
  * moment of the edit with an optional title, which the exporter draws and
  * native reads back as a still. Pure.
  */

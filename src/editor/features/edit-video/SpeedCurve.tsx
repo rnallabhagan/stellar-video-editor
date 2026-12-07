@@ -5,6 +5,7 @@ import {
   type PointerEvent,
   type ReactElement,
 } from 'react';
+import { deepActiveElement } from '../../platform/activeElement';
 import { MAX_SPEED, MIN_SPEED, moveRampPoint } from 'stellar-core/engine/speed';
 import {
   curveSamples,
@@ -40,7 +41,7 @@ type Drag = {
 };
 
 /**
- * The speed curve (web design 06, `SpeedPanel`): the clip's own frames,
+ * The speed curve: the clip's own frames,
  * its speed on a log scale from 0.1× to 4× (1× labelled), the edit's beats
  * as brass dashes, and the points. Drag a point (ends only up and down),
  * click the curve to add one. Dark in both themes, like the viewer.
@@ -96,7 +97,7 @@ export function SpeedCurve({
   }, []);
   // Keys move the selection: the focus follows it when it is in here.
   useEffect(() => {
-    if (box.current?.contains(document.activeElement)) {
+    if (box.current?.contains(deepActiveElement())) {
       handles.current[selected]?.focus();
     }
   }, [selected]);

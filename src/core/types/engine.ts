@@ -2,11 +2,11 @@ import type { ClipSignals } from './signals';
 import type { Reason } from './timeline';
 
 /**
- * Types used inside the scoring engine (CLAUDE.md §9). The engine turns
+ * Types used inside the scoring engine. The engine turns
  * ClipSignals (raw, per sample) into windows, scores them and picks moments.
  */
 
-/** Weights of the four score components; they sum to 1 (§9.4). */
+/** Weights of the four score components; they sum to 1. */
 export type Weights = {
   audio: number;
   motion: number;
@@ -20,7 +20,7 @@ export type Preset = {
   avgClipSec: number;
 };
 
-/** The four score components of a window, each 0–1 (§9.3). */
+/** The four score components of a window, each 0–1. */
 export type Components = {
   /** null when the clip has no audio. */
   audio: number | null;
@@ -43,7 +43,7 @@ export type ScoredClip = {
   windows: ScoredWindow[];
 };
 
-/** A chosen moment (§9.5). Times are in the source video, seconds. */
+/** A chosen moment. Times are in the source video, seconds. */
 export type Pick = {
   uri: string;
   /** Index of the source in the input clip list. */
@@ -76,7 +76,7 @@ export type Selection = {
 };
 
 /**
- * One 3 s window of a clip with its signals aggregated (§9.1).
+ * One 3 s window of a clip with its signals aggregated.
  * `null` = no samples of that signal fell inside the window.
  */
 export type WindowFeatures = {
@@ -105,7 +105,7 @@ export type WindowFeatures = {
   sceneCuts: number[];
 };
 
-/** A window with its signals normalized to 0–1 within its clip (§9.2). */
+/** A window with its signals normalized to 0–1 within its clip. */
 export type NormalizedWindow = WindowFeatures & {
   motionN: number;
   rmsN: number;

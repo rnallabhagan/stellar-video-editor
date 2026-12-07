@@ -1,7 +1,6 @@
 import {
   ALL_FORMATS,
   AudioSampleSink,
-  BlobSource,
   Input,
   VideoSampleSink,
   type InputAudioTrack,
@@ -23,8 +22,9 @@ import { lumaOfSample } from './frameLuma';
 import { scaleFrame } from './luma';
 import { ProgressReporter } from './progressReporter';
 import { FrameSpacing, VisualTrack, round4 } from './visualSignals';
+import { sourceOf } from '../remote/remoteMedia';
 
-/** Very long clips: half the sample rate, to stay in the time budget (§8). */
+/** Very long clips: half the sample rate, to stay in the time budget. */
 const LONG_CLIP_SEC = 600;
 
 export type AnalyzeHooks = {
@@ -39,7 +39,7 @@ export type AnalyzeHooks = {
 };
 
 /**
- * Analyses one clip into ClipSignals (§8): the browser's Analyzer
+ * Analyses one clip into ClipSignals: the browser's Analyzer
  * (↔ Analyzer.kt / Analyzer.swift). Decodes the whole video once with
  * WebCodecs, keeping a frame every 1/fps (the iOS rule), and the audio
  * alongside. Faces are checked on the 480 px frame at most faceFps times a
@@ -60,7 +60,7 @@ export async function analyzeBlob(
   );
   const fps = info.durationSec > LONG_CLIP_SEC ? 1 : options.sampleFps;
   const input = new Input({
-    source: new BlobSource(file),
+    source: sourceOf(file),
     formats: ALL_FORMATS,
   });
   try {

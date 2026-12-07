@@ -2,7 +2,7 @@ import { uprightPoint } from 'stellar-core/engine/frame';
 import type { LumaFrame } from './luma';
 
 /**
- * Per-frame visual measurements (CLAUDE.md §8), raw; the same maths as
+ * Per-frame visual measurements, raw; the same maths as
  * Android VisualSignals.kt and iOS Core/VisualSignals.swift.
  */
 
@@ -32,7 +32,7 @@ export function motion(previous: LumaFrame, current: LumaFrame): number {
 /**
  * Where the picture changed: centroid of the per-pixel brightness change,
  * 0–1 of the UPRIGHT frame (turned [rotation] degrees clockwise);
- * (−1, −1) when nothing changed. Centres Fill crops (Phase 13).
+ * (−1, −1) when nothing changed. Centres Fill crops.
  */
 export function motionCentroid(
   previous: LumaFrame,

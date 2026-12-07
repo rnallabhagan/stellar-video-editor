@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { aspectRatio } from 'stellar-core/engine/frame';
 import type { Aspect } from 'stellar-core/types/timeline';
+import { isRemote } from 'stellar-media-web';
 import { useServices } from '../../app/servicesContext';
 import { strings } from '../../i18n/en';
 import styles from './Viewer.module.css';
@@ -17,6 +18,11 @@ import styles from './Viewer.module.css';
  * flight, the newest wins) and plays the selected part on a loop. Its own
  * <video>, so trimming never reloads the edit's player.
  */
+/** A still for a remote video, this wide (the stage is small). */
+const STILL_WIDTH = 640;
+/** While dragging, a still is fetched once the edge pauses this long. */
+const STILL_DELAY_MS = 120;
+
 export function TrimStage({
   uri,
   aspect,
@@ -43,17 +49,24 @@ export function TrimStage({
   /** The source second while playing (the strip's playhead follows). */
   onTime?: (sec: number) => void;
 }): ReactElement {
-  const { resolveMediaFile } = useServices();
+  const { resolveMediaFile, media } = useServices();
   const video = useRef<HTMLVideoElement>(null);
   const [src, setSrc] = useState<string | null>(null);
+  /** A video the browser can't play itself (it needs the host's headers): stills only. */
+  const [stillsOnly, setStillsOnly] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
     let url: string | null = null;
     void resolveMediaFile(uri).then(
-      blob => {
+      file => {
         if (!live) return;
-        url = URL.createObjectURL(blob);
+        if (isRemote(file)) {
+          if (file.playableUrl) setSrc(file.playableUrl);
+          else setStillsOnly(uri);
+          return;
+        }
+        url = URL.createObjectURL(file);
         setSrc(url);
       },
       () => undefined,
@@ -63,6 +76,26 @@ export function TrimStage({
       if (url) URL.revokeObjectURL(url);
     };
   }, [uri, resolveMediaFile]);
+
+  // Stills only: the frame under the dragged edge, else the part's first.
+  const [still, setStill] = useState<string | null>(null);
+  const stillSec = scrubSec ?? span?.inSec ?? 0;
+  useEffect(() => {
+    if (stillsOnly !== uri) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      void media.getThumbnail(uri, stillSec, STILL_WIDTH).then(
+        url => {
+          if (live) setStill(url);
+        },
+        () => undefined,
+      );
+    }, STILL_DELAY_MS);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [stillsOnly, uri, stillSec, media]);
 
   // One seek in flight; the newest asked for wins.
   const wanted = useRef<number | null>(null);
@@ -130,6 +163,9 @@ export function TrimStage({
       role="img"
       aria-label={strings.edit.trim.stage}
     >
+      {stillsOnly === uri && still ? (
+        <img className={styles.trimVideo} style={fitStyle} src={still} alt="" />
+      ) : null}
       {src ? (
         <video
           ref={video}

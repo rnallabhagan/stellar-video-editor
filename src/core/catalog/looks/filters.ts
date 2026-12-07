@@ -1,8 +1,6 @@
 /**
- * Our own filters (§14b Phase 11). Each is a recipe; `yarn luts` bakes it
- * into a 17³ `.cube` LUT in android/app/src/main/assets/luts/<id>.cube,
- * which native loads as a texture (same LUT for live preview, export and
- * the swatch thumbnails). Names and recipes are ours.
+ * Our own filters. Each is a recipe, the same one for live preview, export
+ * and the swatch thumbnails. Names and recipes are ours.
  */
 import type { Filter, FilterCategory, Recipe } from '../../types/look';
 

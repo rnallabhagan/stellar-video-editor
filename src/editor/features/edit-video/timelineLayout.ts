@@ -1,5 +1,5 @@
 /*
- * The timeline's geometry (design 05 measurements): time runs left to
+ * The timeline's geometry: time runs left to
  * right at `pxPerSec`, 10–80 px a second, 34 to start; lanes start a
  * little in from the left edge. Pure, so scrubbing and zoom are testable.
  */

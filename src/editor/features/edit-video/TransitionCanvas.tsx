@@ -30,7 +30,7 @@ const reducedMotion = (): boolean =>
   matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * A transition between the real two clips (web design 07): the cut's
+ * A transition between the real two clips: the cut's
  * half-blend when still; the 3 s loop (A's end, the cut, B's start) while
  * [playing] — never with reduced motion.
  */

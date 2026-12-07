@@ -1,5 +1,6 @@
-import { ALL_FORMATS, AudioBufferSink, BlobSource, Input } from 'mediabunny';
+import { ALL_FORMATS, AudioBufferSink, Input } from 'mediabunny';
 import { asMediaError, type MediaBlob } from '../probe/probe';
+import { sourceOf } from '../remote/remoteMedia';
 
 /** Loudness values per second of sound (one bar every 1.7 px at the widest zoom). */
 export const WAVEFORM_PER_SEC = 20;
@@ -68,7 +69,7 @@ export async function waveformOf(
   const buckets = Math.max(0, Math.ceil((toSec - fromSec) * perSec));
   const sums = emptySums(buckets);
   const input = new Input({
-    source: new BlobSource(file),
+    source: sourceOf(file),
     formats: ALL_FORMATS,
   });
   try {

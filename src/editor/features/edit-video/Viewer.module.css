@@ -145,7 +145,7 @@
   background: var(--color-viewer-bg);
 }
 
-@media (max-width: 719px) {
+@container (max-width: 719px) {
   .keys {
     display: none;
   }
@@ -155,7 +155,7 @@
   }
 }
 
-/* Speed's pill: the speed under the playhead (design 06). */
+/* Speed's pill: the speed under the playhead. */
 .speed {
   position: absolute;
   right: 14px;

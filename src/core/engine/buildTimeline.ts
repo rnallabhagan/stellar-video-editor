@@ -40,9 +40,9 @@ export type BuildResult = {
 };
 
 /**
- * The whole auto-edit (§9.1–9.6): score every clip with the preset, pick
+ * The whole auto-edit: score every clip with the preset, pick
  * moments, snap them to the beat and return the render contract. Pure and
- * fast enough to rerun on every length/style/music change (§9.7).
+ * fast enough to rerun on every length/style/music change.
  */
 export function buildTimeline(input: BuildInput): BuildResult {
   const preset = PRESETS[input.preset];

@@ -1,6 +1,6 @@
 /**
  * Keyboard shortcuts as written in the keyboard map: Mac shows ⌘ ⌥ ⇧;
- * Windows and Linux use Ctrl, Alt, Shift (web design doc).
+ * Windows and Linux use Ctrl, Alt, Shift.
  * A shortcut is written like "mod+O" or "mod+shift+Z".
  */
 

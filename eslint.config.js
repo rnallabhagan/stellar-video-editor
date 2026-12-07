@@ -1,6 +1,5 @@
 import js from '@eslint/js';
 import reactHooks from 'eslint-plugin-react-hooks';
-import reactRefresh from 'eslint-plugin-react-refresh';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
@@ -97,24 +96,10 @@ export default tseslint.config(
     },
   },
   {
-    // React code: the editor UI (and later the React wrapper).
+    // React code: the editor UI and the React wrapper.
     files: ['src/**/*.tsx', 'src/editor/**/*.ts'],
-    plugins: {
-      'react-hooks': reactHooks,
-      'react-refresh': reactRefresh,
-    },
-    rules: {
-      ...reactHooks.configs.recommended.rules,
-      'react-refresh/only-export-components': [
-        'warn',
-        { allowConstantExport: true },
-      ],
-    },
-  },
-  {
-    // Stand-ins removed once the screens use view state; hot reload doesn't matter here.
-    files: ['src/editor/temporary/**'],
-    rules: { 'react-refresh/only-export-components': 'off' },
+    plugins: { 'react-hooks': reactHooks },
+    rules: reactHooks.configs.recommended.rules,
   },
   {
     files: ['scripts/**', '*.config.ts', 'vite.aliases.ts'],

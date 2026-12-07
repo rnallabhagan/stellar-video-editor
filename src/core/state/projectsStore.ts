@@ -40,7 +40,7 @@ export function storageErrorCode(error: unknown): string {
 
 export type ProjectsStoreApi = StoreApi<ProjectsState>;
 
-/** Saved projects (§7) for the Recent edits list, kept in [repo]. */
+/** Saved projects for the Recent edits list, kept in [repo]. */
 export function createProjectsStore(repo: ProjectRepository): ProjectsStoreApi {
   return createStore<ProjectsState>()((set, get) => ({
     recent: [],

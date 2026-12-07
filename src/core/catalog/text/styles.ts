@@ -2,7 +2,7 @@ import data from '../../../assets/text/styles.json';
 import type { TextAlign } from '../../types/timeline';
 
 /**
- * Title styles (§14b Phase 12): one font + one way of coming in each.
+ * Title styles: one font + one way of coming in each.
  * The data lives in `packages/core/assets/text/styles.json`, which
  * the Android and iOS renderers read too (iOS bundles the same folder), so
  * there is one definition. Labels are in i18n (`strings.text.styles`).
@@ -67,7 +67,7 @@ export function fontFamilyOf(style: TextStyle): string {
   return style.font.replace(/^.*\//, '').replace(/\.ttf$/, '');
 }
 
-/** Text colours offered in the Text tool, our palette (§3.1). */
+/** Text colours offered in the Text tool, our palette. */
 export const TEXT_COLORS: readonly string[] = [
   '#FFFFFF',
   '#F7EFF0',

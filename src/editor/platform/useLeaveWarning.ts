@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 
 /**
  * While `active`, closing or reloading the tab asks first (the browser's
- * own "Leave site?" dialog; design 03: while a video is being made).
+ * own "Leave site?" dialog; while a video is being made).
  */
 export function useLeaveWarning(active: boolean): void {
   useEffect(() => {

@@ -29,7 +29,10 @@ export const FOOTAGE: Record<string, ClipSignals> = {
  * the picked files through the real media library like the engine does.
  */
 export function engineFor(library: () => MediaLibrary): MediaEngine {
-  const fileOf = (uri: string): Promise<File> => library().resolve(uri);
+  const fileOf = (
+    uri: string,
+  ): Promise<{ name: string; size: number; lastModified: number }> =>
+    library().resolve(uri);
   const signalsOf = async (uri: string): Promise<ClipSignals> => {
     const found = FOOTAGE[(await fileOf(uri)).name];
     if (!found) throw Object.assign(new Error('bad'), { code: 'E_DECODE' });
@@ -72,6 +75,14 @@ export function engineFor(library: () => MediaLibrary): MediaEngine {
 }
 
 /** Services on [indexedDB] with the fake engine and a fake player. */
+/** Videos the fake host hands over on the next Add clips, per services. */
+const hostPicks = new WeakMap<Services, File[]>();
+
+/** The host will hand over [files] when Add clips asks next. */
+export function pickNext(services: Services, files: File[]): void {
+  hostPicks.set(services, files);
+}
+
 export function servicesOn(
   indexedDB: IDBFactory,
   makePlayer: Services['makePlayer'] = fakePlayerFactory().make,
@@ -88,6 +99,17 @@ export function servicesOn(
       if (!library) throw new Error('not wired yet');
       return library;
     }),
+    // The host's onRequestFiles: whatever pickNext set up.
+    requestVideos: async () => {
+      const files = hostPicks.get(services) ?? [];
+      hostPicks.delete(services);
+      return Promise.all(
+        files.map(async file => ({
+          uri: await services.mediaLibrary.add({ file }),
+          name: file.name,
+        })),
+      );
+    },
   });
   library = services.mediaLibrary;
   return services;

@@ -10,7 +10,7 @@ import styles from './SpeedPanel.module.css';
 const t = strings.edit.speed;
 
 /**
- * The inspector while Speed is open (web design 06, `SpeedInspector`):
+ * The inspector while Speed is open:
  * One speed or Ramp, the selected point and Remove, what the clip plays in
  * now, Snap ramps to beats (add-on only), the keys, then Cancel and Apply
  * speed — the only filled button while Speed is open.

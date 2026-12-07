@@ -622,7 +622,8 @@ export function stackLayout(
   const t = sec - o.startSec;
   const wordCount = lines.reduce((n, l) => n + wordsOf(l).length, 0);
   // TODO(add-on): line entrances on the music's beats would come through an
-  // AdvancedPlugin hook (beat-timed text, §16 rule 12); the core uses seconds.
+  // AdvancedPlugin hook (beat-timed text carries patent risk); the core
+  // uses seconds.
   const lineStep = staggerSec(
     o,
     lines.length,

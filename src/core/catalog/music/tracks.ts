@@ -2,7 +2,7 @@ import type { Track } from '../../types/music';
 import { CATALOG } from './catalog';
 import { TEST_TRACK } from './testTrack';
 
-/** Tracks the user can pick (music picker, §14b). */
+/** Tracks the user can pick (music picker). */
 export const TRACKS: readonly Track[] = CATALOG;
 
 /** Uplifting by default (owner, 2026-12-02): an upbeat, hopeful track for any edit. */

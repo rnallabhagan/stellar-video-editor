@@ -60,7 +60,7 @@ function LiveTime({
   );
 }
 
-/** Speed's pill on the picture: the speed under the playhead (design 06). */
+/** Speed's pill on the picture: the speed under the playhead. */
 function LiveSpeed({
   player,
   speedAt,
@@ -77,7 +77,7 @@ function LiveSpeed({
 }
 
 /**
- * The viewer (design 05 `Viewer`): the edit in its shape on the dark
+ * The viewer: the edit in its shape on the dark
  * band (dark in both themes), then play, the time, J K L and full screen.
  */
 export function Viewer({
@@ -109,7 +109,7 @@ export function Viewer({
   element?: RefObject<HTMLElement | null>;
   /** While Speed is open: the speed at an edit second ("0.3×"), or null. */
   speedAt?: (sec: number) => string | null;
-  /** Shown instead of the picture (a cut's transition, design 07). */
+  /** Shown instead of the picture (a cut's transition). */
   stage?: ReactNode;
   /** Play / pause something else than the edit (the transition loop). */
   transport?: { playing: boolean; toggle: () => void };

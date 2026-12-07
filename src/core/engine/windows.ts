@@ -6,7 +6,7 @@ export const WINDOW_SEC = 3;
 export const STRIDE_SEC = 1;
 
 /**
- * Window start times (§9.1): every `stride` seconds while a full window
+ * Window start times: every `stride` seconds while a full window
  * fits, plus one final window ending exactly at the clip end so the last
  * seconds aren't missed. Clips shorter than one window get a single window.
  */
@@ -40,7 +40,7 @@ function inRange(
   return out;
 }
 
-/** Splits one clip's signals into aggregated windows (§9.1). */
+/** Splits one clip's signals into aggregated windows. */
 export function buildWindows(
   s: ClipSignals,
   windowSec = WINDOW_SEC,

@@ -1,11 +1,23 @@
 /*
- * Page-wide basics. Colors, spacing and radii are CSS variables from
- * tokens.css (generated from the phone theme); components use those,
- * never raw values (CLAUDE.md §16 rule 9).
+ * The editor's basics, inside its shadow root. Colors, spacing and radii
+ * are CSS variables from tokens.css; components use those, never raw
+ * values. Nothing here reaches the host page.
  */
-:root {
-  --font-body: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+/* The element the host gave the editor: it fills it, and the host page's
+ * inherited styles (font, color, line height) stop here. */
+:host {
+  all: initial;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.stellar-app {
+  --font-body: 'Stellar Archivo', system-ui, -apple-system, 'Segoe UI',
+    sans-serif;
+  --font-mono: 'Stellar JetBrains Mono', ui-monospace, 'SF Mono', Menlo,
+    monospace;
   /* Display tracking (−0.025em) and micro-label tracking (+0.08em), as on
    * the phone (tokens.ts headingTracking / microTracking). */
   --tracking-heading: -0.025em;
@@ -13,7 +25,7 @@
   /* Laptop frame: content 1200 wide, centred (Home design). */
   --content-width: 1200px; /* includes the 40 px side padding */
   --top-bar-height: 64px;
-  /* "Focus: 2 px rose ring on everything" (web design doc). */
+  /* Focus: a 2 px rose ring on everything. */
   --focus-ring: 0 0 0 2px var(--color-accent-fg);
 }
 
@@ -23,14 +35,15 @@
   box-sizing: border-box;
 }
 
-html,
-body,
-#root {
-  min-height: 100%;
-  margin: 0;
-}
-
-body {
+.stellar-app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  outline: none;
+  /* Screens size themselves to the editor (cqh), not the browser window:
+   * the host may show it in a modal or part of a page. */
+  container-type: size;
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-body);

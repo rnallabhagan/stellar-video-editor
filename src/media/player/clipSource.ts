@@ -1,11 +1,11 @@
 import {
   ALL_FORMATS,
-  BlobSource,
   Input,
   VideoSampleSink,
   type VideoSample,
 } from 'mediabunny';
 import { MediaError } from '../errors';
+import { sourceOf, type MediaBlob } from '../remote/remoteMedia';
 
 /** One clip file opened for frames (kept while the edit uses it). */
 export type ClipSource = {
@@ -88,9 +88,9 @@ export function frameReader(
   };
 }
 
-export async function openClipSource(file: Blob): Promise<ClipSource> {
+export async function openClipSource(file: MediaBlob): Promise<ClipSource> {
   const input = new Input({
-    source: new BlobSource(file),
+    source: sourceOf(file),
     formats: ALL_FORMATS,
   });
   const track = await input.getPrimaryVideoTrack();

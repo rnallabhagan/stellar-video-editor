@@ -63,7 +63,7 @@
   margin-top: var(--space-xl);
 }
 
-@media (max-width: 899px) {
+@container (max-width: 899px) {
   .columns {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -1,4 +1,4 @@
-/* Web design 07: A's end, the transition, B's start, on the dark viewer. */
+/* A's end, the transition, B's start, on the dark viewer. */
 .stage {
   display: flex;
   align-items: center;
@@ -53,7 +53,7 @@
   object-fit: cover;
 }
 
-@media (max-width: 1180px) {
+@container (max-width: 1180px) {
   .side:last-child {
     display: none;
   }

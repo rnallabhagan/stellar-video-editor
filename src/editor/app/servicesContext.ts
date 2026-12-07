@@ -16,8 +16,7 @@ export function useServices(): Services {
 
 /**
  * The add-on's hooks when Advanced mode shows them, else null: Standard
- * mode hides add-on tools even in editions that bundle it (CLAUDE.md §1
- * "Feature modes").
+ * mode hides add-on tools even in editions that bundle it.
  */
 export function useAddOn(): AdvancedPlugin | null {
   const services = useServices();

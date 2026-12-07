@@ -4,6 +4,8 @@ import type {
   ClipSignals,
   StellarMediaErrorCode,
 } from 'stellar-core/types/media';
+import type { FaceAssets } from '../analysis/faces/mediapipeFaces';
+import type { WorkerMedia } from '../remote/remoteMedia';
 
 /** Messages to the analysis worker. */
 export type AnalyzeRequest =
@@ -12,8 +14,10 @@ export type AnalyzeRequest =
       id: number;
       uri: string;
       /** Files are cloned to the worker cheaply (no copy of the bytes). */
-      file: Blob;
+      file: WorkerMedia;
       options: AnalyzeOptions;
+      /** Where the face model is, for analyses that look for faces. */
+      faceAssets?: FaceAssets;
     }
   | { type: 'cancel'; id: number };
 

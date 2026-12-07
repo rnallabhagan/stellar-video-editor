@@ -111,7 +111,7 @@ describe('editStore', () => {
   });
 });
 
-describe('editStore texts (Phase 12)', () => {
+describe('editStore texts', () => {
   const text = (startSec: number, endSec: number) => ({
     id: `t${startSec}`,
     kind: 'text' as const,

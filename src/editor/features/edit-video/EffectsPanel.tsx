@@ -9,7 +9,7 @@ import styles from './ToolPanel.module.css';
 const t = strings.edit.effects;
 
 /**
- * Effects (web design 10, `EffectsInspector`): six effects with what each
+ * Effects: six effects with what each
  * does. The round button adds one at the playhead's beat for one beat (or
  * takes it off); an added one opens its Strength (Freeze frame: Hold in
  * beats). A draft the viewer plays until Done (one Undo step).

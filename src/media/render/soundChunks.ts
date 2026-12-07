@@ -1,6 +1,7 @@
-import { ALL_FORMATS, AudioBufferSink, BlobSource, Input } from 'mediabunny';
+import { ALL_FORMATS, AudioBufferSink, Input } from 'mediabunny';
 import { automationFor, sliceFor } from '../player/audioSchedule';
 import type { AudioPiece, AudioPlan } from './audioPlan';
+import { sourceOf, type MediaBlob } from '../remote/remoteMedia';
 
 /*
  * The edit's sound mixed a window at a time (owner 2026-12-02: a 12 min
@@ -75,7 +76,7 @@ type Opened = { input: Input; sink: AudioBufferSink | null };
  */
 export function createSoundMixer(
   plan: AudioPlan,
-  resolveFile: (uri: string) => Promise<Blob>,
+  resolveFile: (uri: string) => Promise<MediaBlob>,
   sampleRate: number,
   step: <T>(p: Promise<T>) => Promise<T>,
 ): SoundMixer {
@@ -89,7 +90,7 @@ export function createSoundMixer(
     if (!f) {
       f = (async () => {
         const input = new Input({
-          source: new BlobSource(await resolveFile(uri)),
+          source: sourceOf(await resolveFile(uri)),
           formats: ALL_FORMATS,
         });
         const track = await input.getPrimaryAudioTrack();

@@ -1,4 +1,4 @@
-/* Transition inspector (web design 07). */
+/* Transition inspector. */
 .panel {
   display: flex;
   flex-direction: column;
@@ -254,8 +254,8 @@
   padding: var(--space-md) var(--space-xl);
 }
 
-/* Tablet: the narrow inspector keeps the 3 × 3 grid (design 07). */
-@media (max-width: 1180px) {
+/* Tablet: the narrow inspector keeps the 3 × 3 grid. */
+@container (max-width: 1180px) {
   .tiles {
     padding-inline: var(--space-lg);
   }

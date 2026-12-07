@@ -1,105 +1,317 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { EditorRoot } from './editor/app/EditorRoot';
-import { createServices } from './editor/app/services';
+import { createServices, type Services } from './editor/app/services';
+import {
+  createViewStore,
+  requestClose,
+  type CloseEvent,
+} from './editor/app/view';
 import { loadEditorFonts } from './editor/host/fonts';
+import {
+  readInput,
+  resolveLimits,
+  validateInputs,
+  type HostInput,
+} from './editor/host/inputs';
 import './editor/styles/base.css';
 import './editor/styles/tokens.css';
-import { EditorError } from './errors';
-import type { VideoInput } from './types';
-
-/** Why the editor closed. */
-export type CloseReason = 'user';
+import { EditorError, isEditorError } from './errors';
+import { isEditorSupported } from './support';
+import type {
+  CloseReason,
+  EditorConfig,
+  ExportResult,
+  VideoInput,
+} from './types';
 
 export interface StellarEditorOptions {
   /** The videos to edit, 1–20. Read once, when the editor mounts. */
   files: readonly VideoInput[];
-  /** Where the host serves the editor's assets (fonts, music). Default `/stellar/`. */
-  assetsUrl?: string;
-  /** The user left the editor. The host unmounts it (`destroy()`). */
-  onClose?: (event: { reason: CloseReason }) => void;
+  config?: EditorConfig;
+  /**
+   * The finished video. The editor waits for the promise ("Finishing…");
+   * if it rejects, the user can try handing it over again.
+   */
+  onExport?: (result: ExportResult) => void | Promise<void>;
+  /** The editor is done; the host unmounts it (`destroy()`). */
+  onClose?: (event: { reason: CloseReason; error?: EditorError }) => void;
+  /** A problem the editor carried on after (one video couldn't be read…). */
+  onError?: (error: EditorError) => void;
+  /** Add clips: the host picks more videos. Without it, Add clips isn't shown. */
+  onRequestFiles?: () => Promise<readonly VideoInput[]>;
 }
 
 export interface StellarEditor {
-  /** Unmounts the editor and forgets the videos. Safe to call twice. */
+  /** Opens Export, as if the user pressed it (once the edit is made). */
+  export(): void;
+  /**
+   * Asks to close, as the user's Close does: with an edit on screen the
+   * user is asked to discard it. Resolves true if the editor closes.
+   */
+  requestClose(): Promise<boolean>;
+  /** Unmounts the editor, stops its work and forgets the videos. Safe to call twice. */
   destroy(): void;
 }
 
-const MAX_FILES = 20;
+/**
+ * Filled in at build time with every style the editor uses, so it can put
+ * them in its own shadow root. Empty when running from source (tests).
+ */
+const EDITOR_CSS = '/*__STELLAR_EDITOR_CSS__*/';
 
-/** The Blob and display name behind one input; remote inputs come later. */
-function toPicked(
-  input: VideoInput,
-  index: number,
-): { file: Blob; name?: string } {
-  if (input instanceof Blob) return { file: input };
-  if (input.type === 'file') return { file: input.file, name: input.name };
-  throw new EditorError(
-    'E_INVALID_INPUT',
-    `Video ${index + 1}: '${
-      input.type
-    }' inputs aren't supported yet; pass a File or Blob.`,
-    { inputId: input.id },
-  );
+/** The editor's styles, inside its shadow root only. */
+function addStyles(shadow: ShadowRoot): void {
+  if (!EDITOR_CSS || EDITOR_CSS.startsWith('/*__')) return;
+  if ('adoptedStyleSheets' in shadow && typeof CSSStyleSheet === 'function') {
+    try {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(EDITOR_CSS);
+      shadow.adoptedStyleSheets = [sheet];
+      return;
+    } catch {
+      // Older engines: a <style> element below.
+    }
+  }
+  const style = document.createElement('style');
+  style.textContent = EDITOR_CSS;
+  shadow.append(style);
+}
+
+const EXPORT_HEIGHT = { '720p': 720, '1080p': 1080 } as const;
+
+/** The host's config applied to a new edit, once making starts. */
+function applyConfig(services: Services, config: EditorConfig): void {
+  const edit = services.edit.getState();
+  if (config.style) edit.setPreset(config.style);
+  if (config.lengthSec) edit.setTarget(config.lengthSec);
+  const prefs = services.exportPrefs.getState();
+  if (config.quality) prefs.setHeight(EXPORT_HEIGHT[config.quality]);
+  if (config.frameRate) {
+    prefs.setFps(config.frameRate === 'auto' ? 'clips' : config.frameRate);
+  }
+  const aspect = config.aspect;
+  if (aspect && aspect !== 'auto') {
+    // The shape follows the clips while they're read; the host's wins once made.
+    const stop = services.maker.subscribe(state => {
+      if (state.status === 'made') {
+        stop();
+        services.edit.getState().setAspect(aspect);
+      } else if (state.status === 'failed' || state.status === 'cancelled') {
+        stop();
+      }
+    });
+  }
+}
+
+/** A stable id for a video the host gave none: the same file next time finds its cached analysis. */
+function fingerprint(input: HostInput & { kind: 'blob' }): string {
+  const modified =
+    input.file instanceof File ? input.file.lastModified : 'blob';
+  return `${input.name}|${input.file.size}|${modified}`;
+}
+
+function hasHostId(input: VideoInput): boolean {
+  return !(input instanceof Blob) && typeof input.id === 'string';
 }
 
 /**
- * Mounts the editor into [element] and starts making a video from
- * `files`. Throws an EditorError for wrong input before anything mounts.
+ * Mounts the editor into `element` and starts making a video from
+ * `files`. The editor lives in its own shadow root: the host page's styles
+ * don't reach it, and its styles don't reach the page. Throws an
+ * EditorError before anything mounts when the browser can't run it or the
+ * input is wrong.
  */
 export function createStellarEditor(
   element: HTMLElement,
   options: StellarEditorOptions,
 ): StellarEditor {
-  const { files } = options;
-  if (files.length === 0) {
-    throw new EditorError('E_NO_FILES', 'Pass at least one video.');
-  }
-  if (files.length > MAX_FILES) {
+  if (!isEditorSupported()) {
     throw new EditorError(
-      'E_TOO_MANY_FILES',
-      `Pass at most ${MAX_FILES} videos.`,
+      'E_UNSUPPORTED_BROWSER',
+      'This browser can’t run the editor (it needs WebCodecs).',
     );
   }
-  const picked = files.map(toPicked);
+  const config = options.config ?? {};
+  const limits = resolveLimits(config.limits);
+  const inputs = validateInputs(options.files, limits);
+  const stableIds = inputs.map((input, i) =>
+    hasHostId(options.files[i]) || input.kind !== 'blob'
+      ? input.id
+      : fingerprint(input),
+  );
 
-  const assetsUrl = options.assetsUrl ?? '/stellar/';
-  const services = createServices({ assetsUrl });
-  const removeFonts = loadEditorFonts(assetsUrl);
-  const root = createRoot(element);
+  const aborter = new AbortController();
   let destroyed = false;
-
-  const destroy = (): void => {
+  let closed = false;
+  const report = (error: unknown): void => {
     if (destroyed) return;
-    destroyed = true;
-    services.maker.getState().cancel();
-    root.unmount();
-    services.mediaLibrary.clear();
-    removeFonts();
+    options.onError?.(
+      isEditorError(error)
+        ? error
+        : new EditorError('E_DECODE', 'Something went wrong.', {
+            cause: error,
+          }),
+    );
+  };
+  const onClose = (event: CloseEvent): void => {
+    if (destroyed || closed) return;
+    closed = true;
+    options.onClose?.(event);
   };
 
-  void Promise.all(
-    picked.map(async (p, i) => ({
-      uri: await services.mediaLibrary.add(p),
-      name: p.name ?? (p.file instanceof File ? p.file.name : `Video ${i + 1}`),
-    })),
-  ).then(videos => {
-    if (destroyed) return;
-    services.chosen.getState().add(videos);
-    // Sets status 'reading' at once, so the Making screen doesn't leave.
-    void services.maker.getState().start(
-      videos.map(v => v.uri),
-      { order: 'given' },
+  /** Reads inputs into the media library; failures go to onError, one each. */
+  const addInputs = async (
+    batch: readonly HostInput[],
+    ids: readonly string[],
+    onRead?: () => void,
+  ): Promise<{ added: { uri: string; name: string }[]; errors: unknown[] }> => {
+    const results = await Promise.allSettled(
+      batch.map(async (input, i) => {
+        const read = await readInput(input, {
+          signal: aborter.signal,
+          maxFileSizeBytes: limits.maxFileSizeBytes,
+        });
+        onRead?.();
+        const uri = await services.mediaLibrary.add({
+          file: read.file,
+          name: read.name,
+          id: ids[i],
+        });
+        return { uri, name: read.name };
+      }),
     );
-    root.render(
-      <StrictMode>
-        <EditorRoot
-          services={services}
-          onLeave={() => options.onClose?.({ reason: 'user' })}
-        />
-      </StrictMode>,
-    );
+    const added: { uri: string; name: string }[] = [];
+    const errors: unknown[] = [];
+    for (const result of results) {
+      if (result.status === 'fulfilled') added.push(result.value);
+      else errors.push(result.reason);
+    }
+    return { added, errors };
+  };
+
+  const services = createServices({
+    assetsUrl: config.assetsUrl,
+    mode: config.editingMode,
+    exportFileName: config.fileName,
+    deliverExport: options.onExport
+      ? async result => {
+          await options.onExport?.(result);
+        }
+      : null,
+    requestVideos: options.onRequestFiles
+      ? async () => {
+          const more = (await options.onRequestFiles?.()) ?? [];
+          if (more.length === 0 || destroyed) return [];
+          let batch: HostInput[];
+          try {
+            batch = validateInputs(more, {
+              ...limits,
+              maxFiles: Math.max(
+                1,
+                limits.maxFiles - services.chosen.getState().clips.length,
+              ),
+            });
+          } catch (error) {
+            report(error);
+            return [];
+          }
+          const ids = batch.map((input, i) =>
+            hasHostId(more[i]) || input.kind !== 'blob'
+              ? input.id
+              : fingerprint(input),
+          );
+          const { added, errors } = await addInputs(batch, ids);
+          errors.forEach(report);
+          return added;
+        }
+      : null,
   });
 
-  return { destroy };
+  // The editor's own element, inside the host's: a shadow root can only be
+  // attached once, and the host may mount again into the same element.
+  const host = document.createElement('div');
+  host.style.display = 'block';
+  host.style.width = '100%';
+  host.style.height = '100%';
+  element.append(host);
+  const shadow = host.attachShadow({ mode: 'open' });
+  addStyles(shadow);
+  const container = document.createElement('div');
+  container.style.height = '100%';
+  shadow.append(container);
+
+  const removeFonts = loadEditorFonts(config.assetsUrl ?? '/stellar/');
+  const views = createViewStore({
+    name: 'loading',
+    done: 0,
+    total: inputs.length,
+  });
+  const root = createRoot(container);
+  root.render(
+    <StrictMode>
+      <EditorRoot
+        services={services}
+        views={views}
+        theme={config.theme ?? 'night'}
+        onClose={onClose}
+      />
+    </StrictMode>,
+  );
+
+  let done = 0;
+  void addInputs(inputs, stableIds, () => {
+    done += 1;
+    if (views.getState().view.name === 'loading') {
+      views.setState({
+        view: { name: 'loading', done, total: inputs.length },
+      });
+    }
+  }).then(({ added, errors }) => {
+    if (destroyed) return;
+    if (added.length === 0) {
+      const first = errors[0];
+      onClose({
+        reason: 'failed',
+        error: isEditorError(first)
+          ? first
+          : new EditorError(
+              'E_URI_ACCESS',
+              'None of the videos could be read.',
+            ),
+      });
+      return;
+    }
+    errors.forEach(report);
+    services.chosen.getState().add(added);
+    views.getState().go({ name: 'making' }, { replace: true });
+    // Sets status 'reading' at once, so the Making screen doesn't leave.
+    void services.maker.getState().start(
+      added.map(v => v.uri),
+      { order: 'given', mode: config.type ?? 'reel' },
+    );
+    applyConfig(services, config);
+  });
+
+  return {
+    export() {
+      if (destroyed) return;
+      views.setState(state => ({ exportRequests: state.exportRequests + 1 }));
+    },
+    requestClose() {
+      if (destroyed || closed) return Promise.resolve(true);
+      return requestClose(views, onClose);
+    },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      aborter.abort();
+      services.maker.getState().cancel();
+      root.unmount();
+      services.disposeMedia();
+      services.mediaLibrary.clear();
+      removeFonts();
+      host.remove();
+    },
+  };
 }

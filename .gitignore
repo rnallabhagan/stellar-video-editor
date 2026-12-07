@@ -6,3 +6,6 @@ coverage/
 *.log
 .env
 .env.*
+
+# Copied from node_modules by `yarn assets`
+public-assets/models/vision_wasm_*

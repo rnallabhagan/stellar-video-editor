@@ -1,11 +1,11 @@
 import type { Pick } from '../types/engine';
 import type { Track } from '../types/music';
 
-/** The key instant sits this far into each clip (§9.6). */
+/** The key instant sits this far into each clip. */
 export const PEAK_POSITION = 0.35;
 /**
  * Odd beat counts pay this many beats of extra "distance", so an even count
- * one beat away always wins a tie (§9.6: prefer multiples of 2 — cuts on
+ * one beat away always wins a tie (multiples of 2 — cuts on
  * half-bars sound on-rhythm).
  */
 const EVEN_PREFERENCE_BEATS = 1;
@@ -14,7 +14,7 @@ const GROW_STEP_BEATS = 2;
 /** A clip never grows beyond this multiple of the preset's clip length. */
 const MAX_GROWTH = 2;
 
-/** Where the music starts for a track: its first downbeat (§9.6). */
+/** Where the music starts for a track: its first downbeat. */
 export function musicStartOf(track: Track): number {
   return track.downbeats[0] ?? track.beats[0] ?? 0;
 }
@@ -65,7 +65,7 @@ export function chooseBeatCount(
 }
 
 /**
- * §9.6: lays the picks back to back on the track's beat grid.
+ * Lays the picks back to back on the track's beat grid.
  * - starts the music on its first downbeat,
  * - gives each pick a whole number of beats near [avgClipSec],
  * - ends the edit on the downbeat nearest [targetSec]: clips grow 2 beats at
@@ -136,7 +136,7 @@ export function placeOnBeats(
 }
 
 /**
- * Picks of one video can sit a few seconds apart (§9.5.3), so their clips
+ * Picks of one video can sit a few seconds apart, so their clips
  * could overlap once laid around their peaks. Pushes each later clip past
  * the one before it, then (where the video's end stopped that) pulls earlier
  * ones back. Mutates [clips]; a video too short for all of them keeps the

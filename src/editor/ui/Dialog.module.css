@@ -34,12 +34,12 @@
   margin-top: var(--space-xxl);
 }
 
-/* Narrow: dialogs become bottom sheets (web design doc, < 720). */
+/* Narrow: dialogs become bottom sheets (below 720 px). */
 .wide {
   width: min(930px, calc(100vw - 2 * var(--space-screen)));
 }
 
-@media (max-width: 719px) {
+@container (max-width: 719px) {
   .dialog {
     width: 100vw;
     max-width: 100vw;

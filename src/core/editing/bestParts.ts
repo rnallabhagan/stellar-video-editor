@@ -14,7 +14,7 @@ import type { ClipSignals } from '../types/signals';
 import type { TimelineClip } from '../types/timeline';
 
 /**
- * Best parts (phone: Moments; web design 08): every part Stellar found in
+ * Best parts (Moments on the phone): every part Stellar found in
  * each video — in the edit, or found but left out ("spares") — kept,
  * dropped or swapped as a draft, without trim handles. Update edit applies
  * the draft as one Undo step. Pure; the screens keep the draft.
@@ -237,7 +237,7 @@ export function leftOutReason(
 ): LeftOut {
   if (spare.dropped) return 'dropped';
   const keptHere = sources.find(s => s.uri === spare.uri)?.kept.length ?? 0;
-  // Each video's share follows how much good footage it has (§9.5.4).
+  // Each video's share follows how much good footage it has.
   const videos = signals.filter(s => !isPhotoUri(s.uri));
   const caps = capsPerSource(
     slotsFor(targetSec, preset),

@@ -9,7 +9,7 @@ import styles from './EditorDialogs.module.css';
 const t = strings.edit;
 
 /**
- * Keyboard shortcuts (design 05, state 7): ? or Help → Keyboard shortcuts.
+ * Keyboard shortcuts: ? or Help → Keyboard shortcuts.
  * Built from the same key list the editor and its menus use.
  */
 export function ShortcutsDialog({
@@ -46,29 +46,7 @@ export function ShortcutsDialog({
         ))}
       </div>
       <div className={styles.actions}>
-        <Button onClick={onClose}>{t.privacy.close}</Button>
-      </div>
-    </Dialog>
-  );
-}
-
-/** Help → What stays on this computer. */
-export function PrivacyDialog({
-  onClose,
-}: {
-  onClose: () => void;
-}): ReactElement {
-  return (
-    <Dialog title={t.privacy.title} onClose={onClose}>
-      <ul className={styles.points}>
-        {t.privacy.points.map(point => (
-          <li key={point}>{point}</li>
-        ))}
-      </ul>
-      <div className={styles.actions}>
-        <Button variant="primary" onClick={onClose}>
-          {t.privacy.close}
-        </Button>
+        <Button onClick={onClose}>{t.dialogClose}</Button>
       </div>
     </Dialog>
   );

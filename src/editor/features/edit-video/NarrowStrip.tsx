@@ -4,7 +4,7 @@ import { Icon } from '../../ui/Icon';
 import styles from './NarrowStrip.module.css';
 
 /**
- * Below 720 px (design 05, narrow fallback): no timeline. The edit's clips
+ * Below 720 px: no timeline. The edit's clips
  * as a strip (click one to watch it), a plain note why, and Video
  * settings.
  */

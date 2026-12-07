@@ -8,7 +8,7 @@ export type FoundFile = { uri: string; name: string };
 
 /**
  * Find files… (Edit video, videos moved since the last visit): each picked
- * file whose name matches a missing video takes its place (Relink, §11:
+ * file whose name matches a missing video takes its place (Relink:
  * its clips keep their parts), read again for re-scoring. Undo starts
  * over, as after a relink on the phone. Returns how many were found.
  */

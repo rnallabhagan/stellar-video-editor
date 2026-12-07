@@ -29,7 +29,7 @@ import { useTrackPreview } from './useTrackPreview';
 const t = strings.edit.settings;
 const heightLabel = (h: ExportHeight): string => (h === 2160 ? '4K' : `${h}p`);
 
-/** Sizes offered (design 05); an edit in another shape still shows its own. */
+/** Sizes offered; an edit in another shape still shows its own. */
 const SIZES: readonly Aspect[] = ['9:16', '1:1', '16:9'];
 const LENGTHS: readonly TargetDurationSec[] = [15, 30, 60];
 const STYLES: readonly PresetId[] = ['action', 'people', 'scenic'];
@@ -54,7 +54,7 @@ export type ProjectSettings = {
   trackId: string;
   /** The edit has music (not removed). */
   musicOn: boolean;
-  /** Standard / Advanced (CLAUDE.md §1 "Feature modes"). */
+  /** Standard / Advanced editing mode. */
   mode: EditingMode;
   musicMuted: boolean;
   /** The clips' own sound plays (the Video lane's speaker). */
@@ -74,7 +74,7 @@ const TABS: readonly { id: SettingsTab; icon: IconName }[] = [
 ];
 
 /**
- * Video settings (design 05 `ProjectPanel`; owner, 2026-12-02: tabs like
+ * Video settings (owner, 2026-12-02: tabs like
  * the clip's): Video, Sound, Smart and Timeline, one line per setting with
  * its control on the right, so nothing moves on a click. Changes apply at
  * once, each one Undo step. [sizeAsk] changes when the top bar's chip was
@@ -120,7 +120,7 @@ export function ProjectPanel({
   onClipSound: (on: boolean) => void;
   onDuck: (on: boolean) => void;
   onMode: (mode: EditingMode) => void;
-  /** Whole edit tools (design 05): Filters for every clip, Text. */
+  /** Whole edit tools: Filters for every clip, Text. */
   onFilters: () => void;
   onText: () => void;
   /** The timeline's zoom (as the View menu). */

@@ -10,7 +10,7 @@ const t = strings.making;
 
 /**
  * The five steps: done = garnet check, current = rose ring, waiting = grey
- * ring. Standard mode has no face step (CLAUDE.md §1 "Feature modes").
+ * ring. Standard mode has no face step.
  */
 export function StepList({
   states,

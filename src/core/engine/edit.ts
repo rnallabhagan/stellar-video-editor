@@ -18,8 +18,8 @@ import { effectiveSpeed } from './speed';
 import { MIN_SCORE, peakTime } from './select';
 
 /**
- * Manual edits in the Editor (§3.2 screen 5, §9.6 "editor trims also snap to
- * beats"). Pure: each operation takes the clips and returns new clips.
+ * Manual edits in the Editor (trims snap to beats too). Pure: each
+ * operation takes the clips and returns new clips.
  *
  * Model: clips sit back to back on the music's beat grid from
  * `music.startSec`; clip i lasts `beatCount` beats. After any change the
@@ -57,7 +57,7 @@ export function spanSec(
 }
 
 /**
- * Playback speed of a clip (Phase 14), 1 when unset. A ramped clip counts
+ * Playback speed of a clip, 1 when unset. A ramped clip counts
  * as the one speed that gives it the same length (engine/speed).
  */
 export const speedOf = (c: {
@@ -141,7 +141,7 @@ export function relayout(
   });
 }
 
-/** Transitions offered (Phase 10; whip, blur, luma, match: owner's design 2026-11-24). */
+/** Transitions offered, including whip, blur, luma and match. */
 export const BUILT_TRANSITIONS: readonly TransitionType[] = [
   'cut',
   'dip',
@@ -463,7 +463,7 @@ export function moveClip(
 }
 
 /**
- * "+ Add highlight" (design §3.2 screen 5): adds a moment of the user's own
+ * "+ Add highlight": adds a moment of the user's own
  * from the first unused stretch of clip [index]'s source video, right after
  * it. Its length is the beat count closest to [targetSec] that fits the gap
  * (at least MIN_EDIT_CLIP_SEC). Returns null when the source has no unused
@@ -521,7 +521,7 @@ export function addHighlight(
 }
 
 /**
- * "Other moment" (§3.2): swaps clip [index] for the best window of the same
+ * "Other moment": swaps clip [index] for the best window of the same
  * video that isn't already in the edit and wasn't shown before ([tried]).
  * Keeps the clip's beat length; puts the new moment's peak ~35 % in.
  * Returns null when the video has no other good moment.

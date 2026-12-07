@@ -13,7 +13,7 @@ import type {
 } from '../types/timeline';
 
 /**
- * Text & titles (§14b Phase 12). Pure helpers on the timeline's
+ * Text & titles. Pure helpers on the timeline's
  * `overlays`; native draws them (TextOverlays.kt / TextModel.swift).
  * Times are edit times in seconds. Values equal to the style's default are
  * left out of the overlay, like looks (engine/look.ts).

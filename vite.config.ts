@@ -1,67 +1,141 @@
 /// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+import type { OutputAsset, OutputChunk } from 'rolldown';
 import dts from 'vite-plugin-dts';
 import { aliases, srcPath } from './vite.aliases.ts';
 
-export default defineConfig(({ command }) => ({
-  // Workers and assets load relative to the package's own files.
-  base: './',
-  // The bundled React runs in production mode whatever the host builds.
-  define:
-    command === 'build'
-      ? { 'process.env.NODE_ENV': JSON.stringify('production') }
-      : {},
-  plugins: [
-    react(),
-    // One bundled .d.ts per public entry: hosts see the API, not internals.
-    dts({
-      tsconfigPath: './tsconfig.app.json',
-      exclude: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'src/**/__tests__/**'],
-      bundleTypes: true,
-    }),
-  ],
-  resolve: { alias: aliases },
-  build: {
-    target: 'es2023',
-    outDir: 'dist',
-    emptyOutDir: true,
-    // Source maps stay out of the published package.
-    sourcemap: false,
-    minify: true,
-    lib: {
-      entry: { index: srcPath('index.ts') },
-      formats: ['es'],
-      fileName: (_format, name) => `${name}.js`,
-      cssFileName: 'style',
+/** The placeholder in src/mount.tsx that the built CSS replaces. */
+const CSS_PLACEHOLDER = /(["'`])\/\*__STELLAR_EDITOR_CSS__\*\/\1/;
+
+/**
+ * Moves the built CSS into the editor's JavaScript as a string: the editor
+ * puts it in its own shadow root, so hosts import no stylesheet and the
+ * page's styles never mix with the editor's.
+ */
+function inlineEditorCss(): Plugin {
+  return {
+    name: 'stellar-inline-editor-css',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      const styles = Object.values(bundle).filter(
+        (file): file is OutputAsset =>
+          file.type === 'asset' && file.fileName.endsWith('.css'),
+      );
+      const css = styles.map(file => String(file.source)).join('\n');
+      // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- how Rollup drops an output file
+      for (const file of styles) delete bundle[file.fileName];
+      const entry = Object.values(bundle).find(
+        (file): file is OutputChunk =>
+          file.type === 'chunk' && CSS_PLACEHOLDER.test(file.code),
+      );
+      if (!entry) {
+        this.error('The editor CSS placeholder is missing from the bundle.');
+      }
+      entry.code = entry.code.replace(CSS_PLACEHOLDER, () =>
+        JSON.stringify(css),
+      );
     },
-  },
-  // Workers as ES modules: the analysis worker import()s MediaPipe's loader.
-  worker: { format: 'es' },
-  test: {
-    globals: true,
-    projects: [
-      {
-        extends: true,
-        test: {
-          name: 'core',
-          environment: 'node',
-          include: [
-            'src/*.test.ts',
-            'src/core/**/*.test.ts',
-            'src/media/**/*.test.ts',
-          ],
-        },
+  };
+}
+
+/**
+ * The React wrapper's build: React is the host's, and the editor is the
+ * package's own index.js (with its own bundled React).
+ */
+function wrapperExternals(): Plugin {
+  return {
+    name: 'stellar-wrapper-externals',
+    enforce: 'pre',
+    resolveId(id) {
+      if (id === 'stellar-video-editor-entry') {
+        return { id: './index.js', external: true };
+      }
+      if (/^react(-dom)?(\/.*)?$/.test(id)) return { id, external: true };
+      return null;
+    },
+  };
+}
+
+/**
+ * The editor's build also builds the wrapper, only for its bundled types
+ * (react.d.ts); the wrapper's own build then replaces react.js.
+ */
+const libEntry = (wrapper: boolean): Record<string, string> =>
+  wrapper
+    ? { react: srcPath('react.tsx') }
+    : { index: srcPath('index.ts'), react: srcPath('react.tsx') };
+
+const dtsOptions = {
+  tsconfigPath: './tsconfig.app.json',
+  exclude: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'src/**/__tests__/**'],
+  bundleTypes: true,
+};
+
+export default defineConfig(({ command, mode }) => {
+  const wrapper = mode === 'react';
+  return {
+    // Workers and assets load relative to the package's own files.
+    base: './',
+    // The bundled React runs in production mode whatever the host builds.
+    define:
+      command === 'build' && !wrapper
+        ? { 'process.env.NODE_ENV': JSON.stringify('production') }
+        : {},
+    plugins: wrapper
+      ? [wrapperExternals(), react()]
+      : [
+          react(),
+          inlineEditorCss(),
+          // One bundled .d.ts per public entry: hosts see the API, not internals.
+          dts(dtsOptions),
+        ],
+    resolve: { alias: wrapper ? [] : aliases },
+    build: {
+      target: 'es2023',
+      outDir: 'dist',
+      // The wrapper builds second, next to the editor.
+      emptyOutDir: !wrapper,
+      // Source maps stay out of the published package.
+      sourcemap: false,
+      minify: true,
+      lib: {
+        entry: libEntry(wrapper),
+        formats: ['es'],
+        fileName: (_format, name) => `${name}.js`,
       },
-      {
-        extends: true,
-        test: {
-          name: 'editor',
-          environment: 'jsdom',
-          include: ['src/editor/**/*.test.{ts,tsx}', 'src/*.test.tsx'],
-          setupFiles: ['./src/editor/test/setup.ts'],
-        },
+      rolldownOptions: {
+        output: { chunkFileNames: 'editor-[hash].js' },
       },
-    ],
-  },
-}));
+    },
+    // Workers as ES modules: the analysis worker import()s MediaPipe's loader.
+    worker: { format: 'es' },
+    test: {
+      globals: true,
+      projects: [
+        {
+          extends: true,
+          test: {
+            name: 'core',
+            environment: 'node',
+            include: [
+              'src/*.test.ts',
+              'src/core/**/*.test.ts',
+              'src/media/**/*.test.ts',
+            ],
+          },
+        },
+        {
+          extends: true,
+          test: {
+            name: 'editor',
+            environment: 'jsdom',
+            include: ['src/editor/**/*.test.{ts,tsx}', 'src/*.test.tsx'],
+            setupFiles: ['./src/editor/test/setup.ts'],
+          },
+        },
+      ],
+    },
+  };
+});

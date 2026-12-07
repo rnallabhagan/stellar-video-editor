@@ -1,150 +1,18 @@
-import { APP_NAME } from '../app/brand';
-
 /**
- * Every word the web app shows, in one place (as on the phone,
- * apps/mobile/src/i18n/en.ts). Same names and tone as Android; "phone"
- * becomes "computer" or "browser" (web design doc).
+ * Every word the editor shows, in one place. Same names and tone as the
+ * phone app; "phone" becomes "device" (the editor runs on any of them).
  */
 export const strings = {
-  /** The logo wordmark: lowercase "stellar cut", not the full app name. */
-  wordmark: 'stellar cut',
-  skipToContent: 'Skip to content',
-  topBar: {
-    home: `${APP_NAME} home`,
-    privacy: 'Stays on this computer',
-    privacyMore: ' · nothing is uploaded',
-    shortcuts: 'Keyboard shortcuts',
-    breadcrumbs: 'Where you are',
-    settings: 'Settings',
+  /** The editor's Close button: the host decides what happens next. */
+  closeEditor: 'Close editor',
+  discard: {
+    title: 'Discard this edit?',
+    body: 'Closing the editor loses the edit. Export it first to keep it.',
+    keep: 'Keep editing',
+    discard: 'Discard',
   },
-  home: {
-    heading: 'Pick up where you left off',
-    firstRunHeading: 'Pick your clips. Get a cut that lands on the beat.',
-    blockedHeading: 'Start a new edit',
-    loading: 'Loading your edits',
-    heroEyebrow: (status: string, when: string): string =>
-      `${status} · Edited ${when}`,
-    heroMeta: (parts: number, mode: string, aspect: string): string =>
-      `${parts} ${parts === 1 ? 'part' : 'parts'} · ${mode} · ${aspect}`,
-    continue: 'Continue',
-    continueLabel: (title: string): string => `Continue ${title}`,
-    newEditTitle: 'New edit',
-    newEditBody:
-      'Drop up to 20 videos here, or choose them. Stellar Cut finds the best parts and cuts them to the beat.',
-    dropTitle: 'Drop videos here',
-    dropBody:
-      'Up to 20 at a time. They are read in this browser and never uploaded.',
-    chooseVideos: 'Choose videos',
-    fileTypes: 'MP4, MOV or WebM · they stay on this computer',
-    steps: [
-      {
-        title: 'Pick 1–20 videos',
-        body: 'Drag them in from a folder, or choose them.',
-      },
-      {
-        title: 'Stellar Cut finds the best parts',
-        body: 'Motion, faces, cheers and clear speech.',
-      },
-      {
-        title: 'Cuts them to the music',
-        body: 'Change anything after, then export an MP4.',
-      },
-    ],
-    blockedTitle: 'Couldn’t open your saved edits',
-    blockedBody: `This browser blocked ${APP_NAME}’s storage. That happens in some private windows or when site data is turned off. Your videos are untouched.`,
-    upgradeBlockedBody: `${APP_NAME} is open in another tab with an older version. Close the other tab, then try again.`,
-    tryAgain: 'Try again',
-    howToAllow: 'How to allow site data',
-    howToAllowSteps:
-      'Leave private browsing, or open your browser’s settings and allow this site to store data (cookies and site data). Then choose Try again.',
-    blockedNewEditBody:
-      'You can still make a video. Until storage works it won’t be kept after you close this tab.',
-    recentTitle: 'Recent edits',
-    seeAll: 'See all',
-    showFewer: 'Show fewer',
-    tileLabel: (title: string, length: string, meta: string): string =>
-      `${title}, ${length}, ${meta}`,
-    moreLabel: (title: string): string => `More for ${title}`,
-    menu: {
-      open: 'Open',
-      rename: 'Rename',
-      duplicate: 'Duplicate',
-      delete: 'Delete edit',
-    },
-    renameTitle: 'Rename edit',
-    renameField: 'Name',
-    save: 'Save',
-    cancel: 'Cancel',
-    deleteTitle: (title: string): string => `Delete “${title}”?`,
-    deleteBody: `This removes the edit from ${APP_NAME}. Your videos stay on this computer.`,
-    deleteConfirm: 'Delete',
-    deleted: 'Edit deleted',
-    duplicated: 'Edit duplicated',
-    renamed: 'Edit renamed',
-    actionFailed: 'That didn’t work. Try again.',
-  },
-  chosen: {
-    crumbHome: 'Home',
-    crumbNew: 'New edit',
-    title: (n: number): string =>
-      n === 0
-        ? 'Add videos for this edit'
-        : `${n} ${n === 1 ? 'clip' : 'clips'} for this edit`,
-    intro:
-      'Numbers show the order in the edit. Click a clip to leave it out; drag to move it.',
-    orderLabel: 'Order of the clips',
-    byDate: 'By date taken',
-    asPicked: 'As picked',
-    gridLabel: 'Clips for this edit',
-    addMore: 'Add more',
-    addTileBody: 'or drop videos here',
-    tooShort: 'Under 2 s, skipped',
-    cantRead: 'Can’t read this video',
-    retry: 'Retry',
-    remove: 'Remove',
-    reading: 'Reading…',
-    tileIn: (num: number, name: string, length: string): string =>
-      `Clip ${num}, ${name}, ${length}`,
-    tileOff: (name: string, length: string): string =>
-      `${name}, ${length}, left out`,
-    tileReading: (name: string): string => `${name}, reading`,
-    tileShort: (name: string): string => `${name}, under 2 seconds, skipped`,
-    tileError: (name: string): string => `${name}, can’t be read`,
-    retryLabel: (name: string): string => `Retry ${name}`,
-    removeLabel: (name: string): string => `Remove ${name}`,
-    count: (n: number): string => `${n} ${n === 1 ? 'clip' : 'clips'}`,
-    ofVideo: 'of video · up to 20',
-    errorsTitle: (n: number): string =>
-      n === 1 ? '1 video can’t be read' : `${n} videos can’t be read`,
-    errorsBody: (n: number): string =>
-      n === 1
-        ? 'Retry it, remove it, or make the video without it.'
-        : 'Retry them, remove them, or make the video without them.',
-    keysLabel: 'Keyboard',
-    keyToggle: 'Leave out / put back',
-    keyMove: 'Move clip',
-    keyAdd: 'Add more videos',
-    make: 'Make video',
-    makeWith: (n: number): string => `Make video with ${n}`,
-    readingCount: (n: number, total: number): string =>
-      `Reading ${n} of ${total} ${total === 1 ? 'video' : 'videos'}`,
-    foot: 'Read in this browser · nothing is uploaded',
-    limit: (leftOut: number): string =>
-      `20 clips is the limit. ${leftOut} ${
-        leftOut === 1 ? 'was' : 'were'
-      } left out.`,
-    moving: (from: number, to: number): string =>
-      `Moving clip ${from} to position ${to}.`,
-    /** A clip in the edit after a move: its number now. */
-    nowClip: (name: string, num: number): string =>
-      `${name} is now clip ${num}.`,
-    /** A clip that isn't in the edit after a move: its place in the list. */
-    movedTo: (name: string, place: number): string =>
-      `${name} moved to place ${place}.`,
-    removed: (name: string): string => `${name} removed.`,
-    leftOut: (name: string): string => `${name} left out.`,
-    putBack: (name: string): string => `${name} put back.`,
-  },
+  loadingVideos: (done: number, total: number): string =>
+    `Loading video ${Math.min(done + 1, total)} of ${total}`,
   making: {
     privacy: 'In this browser',
     privacyMore: ' · nothing is uploaded',
@@ -195,7 +63,7 @@ export const strings = {
         : `None of the ${n} videos could be read. They may have been moved, renamed or deleted since you chose them.`,
     noMoments:
       'There isn’t enough in these videos to make one. Go back and add more or longer clips.',
-    nothingChanged: 'Nothing on your computer was changed.',
+    nothingChanged: 'Nothing on your device was changed.',
     tryAgain: 'Try again',
     backToClips: 'Back to clips',
     leaveWarning: 'Leaving stops making the video.',
@@ -594,27 +462,33 @@ export const strings = {
       keepSound: 'Keep clip sound',
       keepSoundHint: 'Mixed quietly under the music',
       fileName: 'File name',
-      note: 'Made in this browser. You choose the folder next; nothing is uploaded.',
+      note: 'Made on this device; nothing is uploaded while it’s made.',
       cancel: 'Cancel',
-      save: 'Save video…',
-      saving: (name: string): string => `Saving ${name}`,
+      save: 'Export',
+      saving: (name: string): string => `Making ${name}`,
+      finishing: 'Finishing…',
+      tooLong: (max: string): string =>
+        `Videos up to ${max} can be exported. Shorten this one first.`,
+      handoffFailedTitle: 'Your app couldn’t take the video',
+      handoffFailedBody:
+        'The video is made and kept here. Try again, or cancel and export later.',
       keepOpen:
         'Keep this tab open until it finishes. You can switch tabs; it just takes longer.',
       elapsed: (t: string): string => `${t} elapsed`,
       left: (t: string): string => `~${t} left`,
-      failedTitle: (height: string): string => `Couldn’t save at ${height}`,
+      failedTitle: (height: string): string => `Couldn’t export at ${height}`,
       failedBody: (at: string): string =>
         `This browser’s video encoder stopped at ${at}. Your edit is safe; nothing was lost.`,
       noEncoder:
-        'This browser can’t encode H.264 video. Try Chrome or Edge on this computer.',
+        'This browser can’t encode H.264 video. Try another browser on this device.',
       stalledBody: (at: string): string =>
-        `Saving stopped at ${at}: the browser stopped answering for 20 seconds. Your edit is safe; nothing was lost.`,
+        `Export stopped at ${at}: the browser stopped answering for 20 seconds. Your edit is safe; nothing was lost.`,
       try720: 'Try 720p',
       tryAgain: 'Try again',
-      savedTitle: 'Video saved',
+      savedTitle: 'Video ready',
       savedBody: (name: string, size: string): string => `${name} · ${size}`,
       done: 'Done',
-      saveAgain: 'Save another copy',
+      saveAgain: 'Export again',
     },
     timeline: {
       label: 'Timeline',
@@ -667,29 +541,10 @@ export const strings = {
       stop: (title: string): string => `Stop the preview of ${title}`,
       done: 'Done',
     },
+    /** The top bar's Undo / Redo name what they'd reverse. */
     menus: {
-      bar: 'Menu',
-      file: 'File',
-      edit: 'Edit',
-      view: 'View',
-      help: 'Help',
-      newEdit: 'New edit…',
-      addClips: 'Add clips…',
-      export: 'Export…',
-      backHome: 'Back to Home',
       undo: (what: string | null): string => (what ? `Undo ${what}` : 'Undo'),
       redo: (what: string | null): string => (what ? `Redo ${what}` : 'Redo'),
-      splitAtPlayhead: 'Split at playhead',
-      trim: 'Trim',
-      duplicate: 'Duplicate',
-      deleteClip: 'Delete clip',
-      zoomIn: 'Zoom in',
-      zoomOut: 'Zoom out',
-      fit: 'Fit timeline',
-      fullscreen: 'Full-screen preview',
-      showClips: 'Show clips panel',
-      shortcuts: 'Keyboard shortcuts',
-      privacy: 'What stays on this computer',
     },
     /** What an Undo step was: "Undo trim clip 3". */
     steps: {
@@ -754,16 +609,7 @@ export const strings = {
         shortcuts: 'Keyboard shortcuts',
       } as Record<string, string>,
     },
-    privacy: {
-      title: 'What stays on this computer',
-      points: [
-        'Your videos are read right here, in this browser. Nothing is uploaded, and there is no account.',
-        'Stellar Cut remembers which videos you picked (not copies of them), your edits and their pictures, in this browser’s own storage.',
-        'After a visit ends, the browser asks again before Stellar Cut can read your videos.',
-        'Saved videos go where you choose to save them.',
-      ],
-      close: 'Close',
-    },
+    dialogClose: 'Close',
     trim: {
       title: (n: number, name: string): string => `Clip ${n} · ${name}`,
       subtitle: 'Trim · choose the part to keep',
@@ -837,7 +683,7 @@ export const strings = {
     exportPending: 'Export waits until the new clips are in.',
     addingNote: 'Adding clips…',
     toolLater: 'Comes with its own screen.',
-    /** Best parts (web design 08): every part found per video; keep, drop, swap. */
+    /** Best parts: every part found per video; keep, drop, swap. */
     parts: {
       title: 'Best parts',
       intro:
@@ -897,7 +743,7 @@ export const strings = {
       menu: 'Best parts…',
       keys: '↑ ↓ part · ↵ keep · ⌫ drop · A another · Space plays',
     },
-    /** Transition (web design 07): the cut's nine transitions, length and preview. */
+    /** Transition: the cut's nine transitions, length and preview. */
     transition: {
       title: 'Transition',
       cut: (a: number, b: number): string => `Clip ${a} → Clip ${b}`,
@@ -944,7 +790,7 @@ export const strings = {
         `Cut after clip ${a} (into clip ${b}): ${name}`,
       keys: 'Hover a tile to play it · Space plays the preview · ↑ ↓ previous / next cut',
     },
-    /** Speed (web design 06): the curve below, the point and Apply on the right. */
+    /** Speed: the curve below, the point and Apply on the right. */
     speed: {
       title: (n: number): string => `Speed · Clip ${n}`,
       subtitle: (name: string, sec: string): string =>
@@ -1060,39 +906,8 @@ export const strings = {
       lastClip: 'An edit needs at least one clip.',
       moved: (n: number): string => `Moved to place ${n}.`,
     },
-    access: {
-      title: (n: number): string =>
-        `${n} ${
-          n === 1 ? 'clip needs its video' : 'clips need their videos'
-        } again`,
-      body: 'The browser asks once per visit before Stellar Cut can read videos on this computer. If you moved them, find them instead.',
-      allow: 'Allow access',
-      find: 'Find files…',
-      found: (n: number): string =>
-        n === 0
-          ? 'None of those files match the missing videos’ names.'
-          : `${n} ${n === 1 ? 'video' : 'videos'} found again.`,
-      asking: 'Asking…',
-      stillMissing: (n: number): string =>
-        `${n} ${n === 1 ? 'video' : 'videos'} still can’t be read. ${
-          n === 1 ? 'It' : 'They'
-        } may have been moved or deleted.`,
-    },
   },
   pages: {
-    home: 'Home',
-    chosenClips: 'Chosen clips',
-    makingVideo: 'Making video',
     editVideo: 'Edit video',
-    bestParts: 'Best parts',
-    share: 'Share',
-  },
-  placeholder: {
-    body: 'This screen is on its way.',
-    backHome: 'Back to Home',
-  },
-  notFound: {
-    title: 'Page not found',
-    body: 'There’s nothing at this address.',
   },
 } as const;

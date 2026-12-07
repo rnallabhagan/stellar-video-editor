@@ -5,6 +5,7 @@ import {
   TEXT_LAYOUT,
   TEXT_STYLES,
   textOnFill,
+  type TextStyle,
 } from 'stellar-core/catalog/text/styles';
 import {
   isLetterMotion,
@@ -26,7 +27,7 @@ import type { TextOverlay } from 'stellar-core/types/timeline';
  * (packages/core/assets/text/styles.json): size from the frame's short
  * side, lines broken at a 1080 reference so every output size breaks the
  * same, the block kept inside the frame. Fonts are the app's own files,
- * registered under `fontFamilyOf` names (apps/web/src/styles/fonts.css).
+ * registered under `fontFamilyOf` names (the app's font stylesheet).
  *
  * Motion comes from core `textMotionAt` (the text's quick preset, else its
  * style's way in), the same for the preview and the export.
@@ -77,13 +78,13 @@ function measure(
   const short = Math.min(width, height);
   const px = style.size * textSizeOf(o) * short;
   const text = style.caps ? o.text.toUpperCase() : o.text;
-  ctx.font = `${px}px "${fontFamilyOf(style)}"`;
+  ctx.font = `${px}px "${editorFontFamilyOf(style)}"`;
   if ('letterSpacing' in ctx) ctx.letterSpacing = `${style.tracking * px}px`;
   // Break lines at the 1080 reference, so every size breaks the same.
   const scale = L.referenceUnit / short;
-  ctx.font = `${px * scale}px "${fontFamilyOf(style)}"`;
+  ctx.font = `${px * scale}px "${editorFontFamilyOf(style)}"`;
   const lines = wrap(ctx, text, L.maxWidth * width * scale);
-  ctx.font = `${px}px "${fontFamilyOf(style)}"`;
+  ctx.font = `${px}px "${editorFontFamilyOf(style)}"`;
   const lineH = px * style.lineHeight;
   const blockW = Math.max(...lines.map(l => ctx.measureText(l).width));
   const blockH = lineH * lines.length;
@@ -273,7 +274,7 @@ function layoutOf(
   const style = getTextStyle(o.styleId);
   if (!style.layout) return null;
   const px = style.size * textSizeOf(o) * Math.min(width, height);
-  ctx.font = `${px}px "${fontFamilyOf(style)}"`;
+  ctx.font = `${px}px "${editorFontFamilyOf(style)}"`;
   if ('letterSpacing' in ctx) ctx.letterSpacing = `${style.tracking * px}px`;
   const frame = textLayoutAt(
     style.caps ? { ...o, text: o.text.toUpperCase() } : o,
@@ -420,9 +421,18 @@ function drawLetters(
   });
 }
 
+/**
+ * The family a title style's font is registered under in the page: its
+ * file name with a prefix, so a host page's own font of the same name is
+ * never used by mistake.
+ */
+export function editorFontFamilyOf(style: TextStyle): string {
+  return `Stellar ${fontFamilyOf(style)}`;
+}
+
 /** The font families the texts use (load them before drawing). */
 export function textFontFamilies(): string[] {
   return [
-    ...new Set([...TEXT_STYLES, ...LAYOUT_TEXT_STYLES].map(fontFamilyOf)),
+    ...new Set([...TEXT_STYLES, ...LAYOUT_TEXT_STYLES].map(editorFontFamilyOf)),
   ];
 }

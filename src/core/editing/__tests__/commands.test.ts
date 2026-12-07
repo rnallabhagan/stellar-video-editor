@@ -14,7 +14,7 @@ const footage = [0, 1, 2].map(i =>
     rms: t => 0.1 + 0.4 * Math.max(0, Math.cos(t / 2 + i)),
   }),
 );
-// Advanced mode: the first edit is cut on the beat (CLAUDE.md §1 "Feature modes").
+// Advanced mode: the first edit is cut on the beat.
 const useEditStore = createEditStore(() => featuresFor('advanced', false));
 const useHistoryStore = createHistoryStore(useEditStore);
 const { runAsk, chooseSnap, chooseType, chooseTrack, muteMusic, removeMusic } =

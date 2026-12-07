@@ -1,4 +1,4 @@
-/** Why a moment was picked — shown as chips in the editor (§3.2, §9.5). */
+/** Why a moment was picked — shown as chips in the editor. */
 export type Reason =
   | 'loud'
   | 'cheer_peak'
@@ -9,12 +9,12 @@ export type Reason =
   | 'sharp'
   | 'scenic';
 
-/** Style presets (§9.4). */
+/** Style presets. */
 export type PresetId = 'action' | 'people' | 'scenic';
 
 export type TargetDurationSec = 15 | 30 | 60;
 
-/** One clip of the edit: a trimmed piece of a source video (§7). */
+/** One clip of the edit: a trimmed piece of a source video. */
 export type ClipOrigin = 'auto' | 'user';
 
 export type TimelineClip = {
@@ -38,16 +38,16 @@ export type TimelineClip = {
    */
   origin?: ClipOrigin;
 
-  // ── Timeline v2 (§14b Phase 9). All optional; leaving one out means its
+  // ── Timeline v2. All optional; leaving one out means its
   // default, which is exactly how v1 rendered. Native rejects non-default
   // values until the phase that implements them (noted on each field).
 
-  /** 'photo' = a still shown for out − in seconds (Phase 13). Default 'video'. */
+  /** 'photo' = a still shown for out − in seconds. Default 'video'. */
   kind?: ClipKind;
-  /** Playback speed, 0.1–4 (Phase 14). Default 1. Ignored when `speedRamp` is set. */
+  /** Playback speed, 0.1–4. Default 1. Ignored when `speedRamp` is set. */
   speed?: number;
   /**
-   * A speed curve over the clip (Phase 14, Speed ramp screen): points at
+   * A speed curve over the clip (Speed ramp screen): points at
    * fractions of its source range, first at 0 and last at 1, speed 0.1–4,
    * eased between them (engine/speed). Native gets it as steps.
    */
@@ -58,17 +58,17 @@ export type TimelineClip = {
    * saved.
    */
   speedSteps?: SpeedStep[];
-  /** Extra clockwise rotation on top of the file's own (Phase 14). Default 0. */
+  /** Extra clockwise rotation on top of the file's own. Default 0. */
   rotation?: Rotation;
-  /** Mirrored left–right / top–bottom (Phase 14). Default off. */
+  /** Mirrored left–right / top–bottom. Default off. */
   flipH?: boolean;
   flipV?: boolean;
-  /** The clip's own sound level, 0 (muted) – 2 (Phase 14). Default 1. */
+  /** The clip's own sound level, 0 (muted) – 2. Default 1. */
   volume?: number;
-  /** Part of the source frame to show, 0–1 of width/height (Phase 14 crop tool). Default: whole frame. */
+  /** Part of the source frame to show, 0–1 of width/height (crop tool). Default: whole frame. */
   crop?: CropRect;
   /**
-   * How the clip meets the output frame (Phase 13): 'fit' shows all of it
+   * How the clip meets the output frame: 'fit' shows all of it
    * (letterbox / pillarbox), 'fill' fills the frame and cuts off the rest.
    * Default 'fit' (how 16:9 always rendered).
    */
@@ -78,13 +78,13 @@ export type TimelineClip = {
    * middle, 0–1 (native keeps the frame filled). Default the centre.
    */
   focus?: Focus;
-  /** Our LUT filter id (Phase 11, src/looks/filters.ts). Default none. */
+  /** Our LUT filter id (catalog/looks/filters.ts). Default none. */
   filterId?: string;
-  /** Strength of the filter, 0–1 (Phase 11). Default 1. */
+  /** Strength of the filter, 0–1. Default 1. */
   filterIntensity?: number;
-  /** Color adjustments (Phase 11). Default all 0. */
+  /** Color adjustments. Default all 0. */
   adjust?: Adjustments;
-  /** Transition into the next clip (Phase 10). Default a hard cut. */
+  /** Transition into the next clip. Default a hard cut. */
   transitionOut?: Transition;
   /** Short effects on this clip, placed by the user (owner's Effects design, 2026-11-24). */
   effects?: ClipEffect[];
@@ -174,7 +174,7 @@ export type RampPoint = { t: number; speed: number };
 
 export type Aspect = '16:9' | '9:16' | '1:1' | '4:5';
 
-/** Text on top of the edit (Phase 12). Times are on the edit, seconds. */
+/** Text on top of the edit. Times are on the edit, seconds. */
 export type TextOverlay = {
   id: string;
   kind: 'text';
@@ -298,7 +298,7 @@ export const TIMELINE_DEFAULTS = {
 } as const;
 
 /**
- * The JS ↔ native render contract (§4 rule 3, §7). Native renders exactly
+ * The JS ↔ native render contract. Native renders exactly
  * this: clips back to back, music from `startSec`, fade at the end.
  * Saved v1 timelines are upgraded on load (`engine/upgradeTimeline.ts`).
  */
@@ -331,11 +331,11 @@ export type Timeline = {
   /** Level of the clips' own sound under the music, dB (−14 by default). */
   originalGainDb: number;
   fadeOutSec: number;
-  /** Output frame shape (Phase 13; only 16:9 renders until then). */
+  /** Output frame shape. */
   aspect: Aspect;
-  /** Theme the edit was styled with (Phase 15). null = preset only. */
+  /** Theme the edit was styled with. null = preset only. */
   themeId: string | null;
-  /** Text on top of the clips, drawn in list order (Phase 12). */
+  /** Text on top of the clips, drawn in list order. */
   overlays: Overlay[];
 
   // ── Editor-only fields (stripped before native, `timelineJson`) ──
@@ -351,7 +351,7 @@ export type Timeline = {
    */
   removed?: { uri: string; inSec: number; outSec: number }[];
   /**
-   * Cover (Share, owner's design 2026-11-24): the frame at edit second
+   * Cover (Share): the frame at edit second
    * `sec` is the edit's picture on Home and, when `atStart`, is put at the
    * very start of the saved video for 0.1 s (most apps use the first frame
    * as the thumbnail). Absent = the first frame.
@@ -360,7 +360,7 @@ export type Timeline = {
   /**
    * Order of the picked videos in the edit (web Chosen clips): 'given' =
    * the order they were handed over (as picked, or dragged). Absent = by
-   * filming date (§9.5.8), the phone's only order.
+   * filming date, the phone's only order.
    */
   clipOrder?: 'given';
 };
@@ -368,7 +368,7 @@ export type Timeline = {
 export type EditMode = 'reel' | 'long';
 
 /**
- * How the moments of an edit are ordered (§9.5.8): 'date' = by filming
+ * How the moments of an edit are ordered: 'date' = by filming
  * date (unknown dates last, in the order given), 'given' = in the order the
  * videos were handed over. Moments of one video follow their in-points.
  */

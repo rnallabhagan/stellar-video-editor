@@ -2,7 +2,7 @@ import type { ClipSignals } from '../types/signals';
 import type { Aspect, CropRect, Focus, TimelineClip } from '../types/timeline';
 
 /**
- * Output shapes and how each clip fills them (Phase 13). Pure; native
+ * Output shapes and how each clip fills them. Pure; native
  * (CompositionBuilder on both platforms) does the same maths.
  */
 

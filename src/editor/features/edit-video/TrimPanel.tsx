@@ -13,7 +13,7 @@ export type BestAnswer =
   | { kind: 'noSignals' };
 
 /**
- * The inspector while trimming (design 05, state 4): how to trim, then
+ * The inspector while trimming: how to trim, then
  * Cancel and Done — the only filled button while trimming. Find best part
  * lives on the strip, by the readout. Done keeps the whole draft as one Undo step.
  */

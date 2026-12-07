@@ -8,7 +8,7 @@ import {
 import { IDBFactory } from 'fake-indexeddb';
 import type { RampPoint } from 'stellar-core/types/timeline';
 import type { Services } from '../../../app/services';
-import { servicesOn } from '../../../test/fakeMedia';
+import { pickNext, servicesOn } from '../../../test/fakeMedia';
 import { fakePlayerFactory } from '../../../test/fakePlayer';
 import { renderApp } from '../../../test/fixtures';
 
@@ -38,7 +38,7 @@ describe('Edit video', () => {
     const player = fakePlayerFactory();
     const services = servicesOn(new IDBFactory(), player.make);
     const id = await madeEdit(services);
-    renderApp(`/edit/${id}`, services);
+    renderApp({ name: 'edit', id }, services);
 
     // The edit is in the store: the player gets it at once (as native
     // plays it) and starts playing.
@@ -97,7 +97,7 @@ describe('Edit video', () => {
   it('a picked clip: its tools, split, move, duplicate, delete, Undo', async () => {
     const services = servicesOn(new IDBFactory(), fakePlayerFactory().make);
     const id = await madeEdit(services);
-    renderApp(`/edit/${id}`, services);
+    renderApp({ name: 'edit', id }, services);
     const ids = () =>
       services.edit.getState().timeline?.clips.map(c => c.id) ?? [];
     const list = await screen.findByRole(
@@ -195,37 +195,19 @@ describe('Edit video', () => {
     expect(ids()).toEqual(before);
   });
 
-  it('menus say what Undo will reverse; ? lists every key', async () => {
+  it('Undo / Redo say what they reverse; ? lists every key', async () => {
     const services = servicesOn(new IDBFactory(), fakePlayerFactory().make);
     const id = await madeEdit(services);
-    renderApp(`/edit/${id}`, services);
+    renderApp({ name: 'edit', id }, services);
     const sizes = await screen.findByRole(
       'radiogroup',
       { name: 'Aspect ratio' },
       SLOW,
     );
     fireEvent.click(within(sizes).getByRole('radio', { name: /9:16 Tall/ }));
-    expect(screen.getByRole('button', { name: 'Undo size' })).toBeEnabled();
-
-    const bar = screen.getByRole('navigation', { name: 'Menu' });
-    fireEvent.click(within(bar).getByRole('button', { name: 'Edit' }));
-    const menu = screen.getByRole('menu', { name: 'Edit' });
-    expect(
-      within(menu).getByRole('menuitem', { name: /Undo size/ }),
-    ).toBeEnabled();
-    expect(
-      within(menu).getByRole('menuitem', { name: /^Redo/ }),
-    ).toBeDisabled();
-    fireEvent.click(within(menu).getByRole('menuitem', { name: /Undo size/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Undo size' }));
     expect(services.edit.getState().timeline?.aspect).toBe('16:9');
     expect(screen.getByRole('button', { name: 'Redo size' })).toBeEnabled();
-
-    // View → Show clips panel hides the bin.
-    fireEvent.click(within(bar).getByRole('button', { name: 'View' }));
-    fireEvent.click(
-      screen.getByRole('menuitemcheckbox', { name: /Show clips panel/ }),
-    );
-    expect(screen.queryByRole('region', { name: 'Clips' })).toBeNull();
 
     fireEvent.keyDown(window, { key: '?', shiftKey: true });
     const sheet = screen.getByRole('dialog', { name: 'Keyboard shortcuts' });
@@ -238,7 +220,7 @@ describe('Edit video', () => {
   it('Trim: T opens the whole video, edges move in beats, Done is one step', async () => {
     const services = servicesOn(new IDBFactory(), fakePlayerFactory().make);
     const id = await madeEdit(services);
-    renderApp(`/edit/${id}`, services);
+    renderApp({ name: 'edit', id }, services);
     const list = await screen.findByRole(
       'listbox',
       { name: /clips in the edit/i },
@@ -291,7 +273,7 @@ describe('Edit video', () => {
     const player = fakePlayerFactory();
     const services = servicesOn(new IDBFactory(), player.make);
     const id = await madeEdit(services);
-    const { router } = renderApp(`/edit/${id}`, services);
+    const { views } = renderApp({ name: 'edit', id }, services);
     const list = await screen.findByRole(
       'listbox',
       { name: /clips in the edit/i },
@@ -301,7 +283,7 @@ describe('Edit video', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Speed, now/ }));
 
     // Its own address; the inspector and the timeline panel change.
-    expect(router.state.location.pathname).toBe(`/edit/${id}/speed`);
+    expect(views.getState().view).toEqual({ name: 'speed', id });
     expect(screen.getByText('Speed · Clip 1')).toBeInTheDocument();
     expect(screen.getByText('Speed curve')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Export/ })).toBeNull();
@@ -344,7 +326,7 @@ describe('Edit video', () => {
       screen.getByRole('button', { name: 'Undo speed clip 1' }),
     ).toBeEnabled();
     await act(() => new Promise(r => setTimeout(r, 0)));
-    expect(router.state.location.pathname).toBe(`/edit/${id}`);
+    expect(views.getState().view).toEqual({ name: 'edit', id });
     expect(screen.getByRole('button', { name: /^Export/ })).toBeInTheDocument();
 
     // Again from the right-click menu, then Esc: nothing changes.
@@ -376,7 +358,7 @@ describe('Edit video', () => {
       },
     });
     const id = await madeEdit(services);
-    renderApp(`/edit/${id}`, services);
+    renderApp({ name: 'edit', id }, services);
     const list = await screen.findByRole(
       'listbox',
       { name: /clips in the edit/i },
@@ -406,7 +388,7 @@ describe('Edit video', () => {
   it('Transition: a cut dot opens the clip’s Transition tab; Done keeps it as one step', async () => {
     const services = servicesOn(new IDBFactory(), fakePlayerFactory().make);
     const id = await madeEdit(services);
-    renderApp(`/edit/${id}`, services);
+    renderApp({ name: 'edit', id }, services);
     await screen.findByRole('listbox', { name: /clips in the edit/i }, SLOW);
     const first = () => services.edit.getState().timeline?.clips[0];
     const dot = (): HTMLElement =>
@@ -490,7 +472,7 @@ describe('Edit video', () => {
       transitions: { alignFor: centred => (centred ? undefined : 'end') },
     });
     const id = await madeEdit(services);
-    renderApp(`/edit/${id}`, services);
+    renderApp({ name: 'edit', id }, services);
     await screen.findByRole('listbox', { name: /clips in the edit/i }, SLOW);
     fireEvent.click(
       screen.getByRole('button', { name: /^Cut after clip 1 \(into clip 2\)/ }),
@@ -508,7 +490,7 @@ describe('Edit video', () => {
   it('Add clips: a new video joins the edit; a bin video dropped on the track adds a part', async () => {
     const services = servicesOn(new IDBFactory(), fakePlayerFactory().make);
     const id = await madeEdit(services);
-    renderApp(`/edit/${id}`, services);
+    renderApp({ name: 'edit', id }, services);
     const list = await screen.findByRole(
       'listbox',
       { name: /clips in the edit/i },
@@ -517,9 +499,8 @@ describe('Edit video', () => {
     const count = () => services.edit.getState().timeline?.clips.length ?? 0;
     const before = count();
 
-    fireEvent.change(screen.getByTestId('add-videos-input'), {
-      target: { files: [video('hike.mp4')] },
-    });
+    pickNext(services, [video('hike.mp4')]);
+    fireEvent.click(screen.getByRole('button', { name: /^Add clips \(/ }));
     expect(
       await screen.findByText('1 clip added.', {}, SLOW),
     ).toBeInTheDocument();
@@ -550,7 +531,7 @@ describe('Edit video', () => {
   it('Music lane: click picks music; its menu mutes and removes, one step each', async () => {
     const services = servicesOn(new IDBFactory(), fakePlayerFactory().make);
     const id = await madeEdit(services);
-    renderApp(`/edit/${id}`, services);
+    renderApp({ name: 'edit', id }, services);
     await screen.findByRole('listbox', { name: /clips in the edit/i }, SLOW);
     const music = () =>
       services.edit.getState().timeline?.music ?? {
@@ -599,13 +580,13 @@ describe('Edit video', () => {
   it('timeline "+": Add clips after the last clip, + Text adds a text at the playhead', async () => {
     const services = servicesOn(new IDBFactory(), fakePlayerFactory().make);
     const id = await madeEdit(services);
-    renderApp(`/edit/${id}`, services);
+    renderApp({ name: 'edit', id }, services);
     await screen.findByRole('listbox', { name: /clips in the edit/i }, SLOW);
-    const input = screen.getByTestId('add-videos-input') as HTMLInputElement;
-    let opened = 0;
-    input.addEventListener('click', () => (opened += 1));
+    pickNext(services, [video('hike.mp4')]);
     fireEvent.click(screen.getByRole('button', { name: /^Add clips \(/ }));
-    expect(opened).toBe(1);
+    expect(
+      await screen.findByText('1 clip added.', {}, SLOW),
+    ).toBeInTheDocument();
 
     const [addText] = screen.getAllByRole('button', {
       name: 'Add text at the playhead',
@@ -654,16 +635,15 @@ describe('Edit video', () => {
   it('Add clips: placeholders at once, replaced in place; a failed one offers Retry and Remove', async () => {
     const services = servicesOn(new IDBFactory(), fakePlayerFactory().make);
     const id = await madeEdit(services);
-    renderApp(`/edit/${id}`, services);
+    renderApp({ name: 'edit', id }, services);
     await screen.findByRole('listbox', { name: /clips in the edit/i }, SLOW);
     const count = () => services.edit.getState().timeline?.clips.length ?? 0;
     const before = count();
     const shown: number[] = [];
     const stop = services.pending.subscribe(s => shown.push(s.pending.length));
 
-    fireEvent.change(screen.getByTestId('add-videos-input'), {
-      target: { files: [video('hike.mp4'), video('broken.mp4')] },
-    });
+    pickNext(services, [video('hike.mp4'), video('broken.mp4')]);
+    fireEvent.click(screen.getByRole('button', { name: /^Add clips \(/ }));
     expect(
       await screen.findByRole('group', { name: 'Couldn’t read broken' }, SLOW),
     ).toBeInTheDocument();

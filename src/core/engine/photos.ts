@@ -1,5 +1,5 @@
 /**
- * Photos in edits (Phase 13). A picked photo is turned into a still video
+ * Photos in edits. A picked photo is turned into a still video
  * once (native `photoToVideo`), stored as `…/photos/photo-<hash>.mp4`
  * (Android) or `…/Picked/photo-<hash>/photo.mp4` (iOS). The file name is
  * how the engine knows a source is a photo, so saved edits need no extra

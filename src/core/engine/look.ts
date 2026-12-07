@@ -5,10 +5,10 @@ import type {
 } from '../types/timeline';
 
 /**
- * Looks (§14b Phase 11): a clip's filter, its strength and colour
+ * Looks: a clip's filter, its strength and colour
  * adjustments. Pure helpers; native renders them (TimelineParser `Look`).
  * Defaults are left out of the clip, so an untouched clip stays exactly as
- * it was saved before Phase 11.
+ * it was saved before filters existed.
  */
 
 export type Look = Pick<

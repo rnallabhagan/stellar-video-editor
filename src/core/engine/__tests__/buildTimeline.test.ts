@@ -74,7 +74,7 @@ describe('buildTimeline', () => {
     expect(buildTimeline(input)).toEqual(buildTimeline(input));
   });
 
-  it('scores 20 clips in under 300 ms (§9.7)', () => {
+  it('scores 20 clips in under 300 ms', () => {
     const started = Date.now();
     for (const preset of ['action', 'people', 'scenic'] as const) {
       buildTimeline({
@@ -116,7 +116,7 @@ describe('buildTimeline', () => {
   });
 });
 
-describe('photos (Phase 13)', () => {
+describe('photos', () => {
   const still = (i: number): ReturnType<typeof makeSignals> =>
     makeSignals({
       uri: `file:///data/files/photos/photo-${i}a2b.mp4`,

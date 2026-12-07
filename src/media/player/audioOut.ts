@@ -1,6 +1,8 @@
-import { ALL_FORMATS, AudioBufferSink, BlobSource, Input } from 'mediabunny';
+import { ALL_FORMATS, AudioBufferSink, Input } from 'mediabunny';
+import type { MediaBlob } from '../remote/remoteMedia';
 import type { AudioPiece, AudioPlan } from '../render/audioPlan';
 import { automationFor, sliceFor } from './audioSchedule';
+import { sourceOf } from '../remote/remoteMedia';
 
 /** Sound is scheduled this far ahead of what's heard (decode once, play smoothly). */
 const LOOKAHEAD_SEC = 2;
@@ -16,7 +18,7 @@ export type ClockPoint = { editSec: number; atAbsMs: number };
  * page: an AudioContext can't run in a worker.
  */
 export type AudioOut = {
-  load: (plan: AudioPlan, files: Record<string, Blob>) => void;
+  load: (plan: AudioPlan, files: Record<string, MediaBlob>) => void;
   /**
    * Starts hearing the edit from [fromSec]. Call it from a click (browsers
    * only start sound after one). Returns where the picture should be.
@@ -36,7 +38,7 @@ export function createAudioOut(): AudioOut {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let plan: AudioPlan = { pieces: [], totalSec: 0 };
-  let files: Record<string, Blob> = {};
+  let files: Record<string, MediaBlob> = {};
   const sinks = new Map<
     string,
     Promise<{ sink: AudioBufferSink; input: Input } | null>
@@ -54,7 +56,7 @@ export function createAudioOut(): AudioOut {
       found = (async () => {
         if (!file) return null;
         const input = new Input({
-          source: new BlobSource(file),
+          source: sourceOf(file),
           formats: ALL_FORMATS,
         });
         const track = await input.getPrimaryAudioTrack();

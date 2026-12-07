@@ -13,6 +13,7 @@ import { errorCodeOf, notYet } from './errors';
 import { probeBlob, type MediaBlob } from './probe/probe';
 import { matchFrameIn } from './match/matchFrame';
 import { filterStillOf, thumbnailOf } from './thumbnails/thumbnails';
+import type { FaceAssets } from './analysis/faces/mediapipeFaces';
 
 export { analyzeBlob } from './analysis/analyzeBlob';
 export {
@@ -29,9 +30,21 @@ export {
 } from './player/webPlayer';
 export { WAVEFORM_PER_SEC, waveformOf } from './audio/waveform';
 export { MediaError, errorCodeOf } from './errors';
+export { faceAssetsAt, type FaceAssets } from './analysis/faces/mediapipeFaces';
 export { probeBlob, type MediaBlob } from './probe/probe';
+export {
+  RemoteMedia,
+  isRemote,
+  withBlockCache,
+  type RangeReader,
+} from './remote/remoteMedia';
 export { filterStillOf, thumbnailOf } from './thumbnails/thumbnails';
-export { drawTexts, textBoxOf, textFontFamilies } from './render/textDraw';
+export {
+  drawTexts,
+  editorFontFamilyOf,
+  textBoxOf,
+  textFontFamilies,
+} from './render/textDraw';
 export {
   exportEdit,
   type ExportFile,
@@ -57,33 +70,38 @@ export type WebMediaOptions = {
   resolveFile: (uri: string) => Promise<MediaBlob>;
   /** Where analysis runs; default: a Web Worker (or this thread without one). */
   analyzer?: ClipAnalyzer;
+  /** Where the face model is (Advanced mode); without it no faces are looked for. */
+  faceAssets?: FaceAssets;
 };
 
 /** Default thumbnail width, as on the phone. */
 const THUMB_WIDTH = 320;
 
 /** Analysis in a Web Worker where the browser has them. */
-function defaultAnalyzer(): ClipAnalyzer {
+function defaultAnalyzer(faceAssets?: FaceAssets): ClipAnalyzer {
   if (typeof Worker === 'undefined') return createInlineAnalyzer();
   return createWorkerAnalyzer(
     () =>
       new Worker(new URL('./workers/analyze.worker.ts', import.meta.url), {
         type: 'module',
       }),
+    faceAssets,
   );
 }
 
 /**
- * The browser's MediaEngine (docs/ARCHITECTURE.md §2). Built so far: probe
- * and thumbnails (Phase B), clip analysis without faces (Phase C), match
- * cut frame matching (Transitions). Preview,
- * render and export come in their phases and reject with a clear message
- * until then.
+ * The browser's MediaEngine: probe, thumbnails, clip analysis (in a
+ * worker) and match cut frame matching. Preview and export have their own
+ * modules (player, exportEdit); the engine's other methods reject with a
+ * clear message. `dispose` ends its worker when the editor closes.
  */
+export type WebMediaEngine = MediaEngine & { dispose(): void };
+
 export function createWebMediaEngine({
   resolveFile,
-  analyzer = defaultAnalyzer(),
-}: WebMediaOptions): MediaEngine {
+  faceAssets,
+  analyzer = defaultAnalyzer(faceAssets),
+}: WebMediaOptions): WebMediaEngine {
   const listeners = new Set<(event: AnalyzeProgress) => void>();
   // Filter swatches of one frame share one decode.
   const stills = new Map<string, Promise<string>>();
@@ -120,6 +138,11 @@ export function createWebMediaEngine({
         emit,
       ),
     cancelAnalysis: () => analyzer.cancel(),
+    dispose: () => {
+      listeners.clear();
+      stills.clear();
+      analyzer.dispose?.();
+    },
     getAnalyzerVersion: () => WEB_ANALYZER_VERSION,
     onAnalyzeProgress: handler => {
       listeners.add(handler);

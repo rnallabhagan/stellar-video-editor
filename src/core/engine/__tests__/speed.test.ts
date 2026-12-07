@@ -10,7 +10,7 @@ import {
 import type { TimelineClip } from '../../types/timeline';
 import { playheadAt } from '../../utils/reelPosition';
 
-// Phase 14 groundwork: a clip's speed changes how much footage its beats
+// A clip's speed changes how much footage its beats
 // cover, never where the cuts land. 120 BPM: a beat every 0.5 s.
 const grid = editGrid(makeTrack(120, 120), 0);
 const clip = (

@@ -8,7 +8,7 @@ import { bestPart } from '../trim';
 import { startParts, leftOutReason, sourcesOf } from '../../editing/bestParts';
 import type { TimelineClip } from '../../types/timeline';
 
-// Patent safety (CLAUDE.md §1 "Feature modes"): an edit opened in Advanced
+// Patent safety: an edit opened in Advanced
 // keeps its face data in memory; Standard must still never rank by faces.
 const grid = editGrid(makeTrack(120, 120), 0);
 // Faces only around 25 s; sound and motion flat, so faces decide in Advanced.

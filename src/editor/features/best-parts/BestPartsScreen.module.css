@@ -1,4 +1,4 @@
-/* Best parts (web design 08): the videos on the left, the chosen part on
+/* Best parts: the videos on the left, the chosen part on
  * the right (380 on a laptop, 340 on a tablet). */
 .screen {
   display: grid;
@@ -7,7 +7,7 @@
   grid-template-areas:
     'top top'
     'list detail';
-  height: 100dvh;
+  height: 100cqh;
   overflow: hidden;
 }
 
@@ -357,7 +357,7 @@
   font-size: 13px;
 }
 
-@media (max-width: 1180px) {
+@container (max-width: 1180px) {
   .screen {
     grid-template-columns: minmax(0, 1fr) 340px;
   }
@@ -367,7 +367,7 @@
   }
 }
 
-@media (max-width: 720px) {
+@container (max-width: 720px) {
   .screen {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto minmax(0, 1fr);
@@ -376,7 +376,7 @@
       'detail'
       'list';
     height: auto;
-    min-height: 100dvh;
+    min-height: 100cqh;
     overflow: visible;
   }
 }

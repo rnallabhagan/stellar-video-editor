@@ -2,6 +2,7 @@ import type { StellarMediaErrorCode } from 'stellar-core/types/media';
 import type { Timeline } from 'stellar-core/types/timeline';
 import type { ClockPoint } from '../player/audioOut';
 import type { PlaybackStats } from '../player/playback';
+import type { WorkerMedia } from '../remote/remoteMedia';
 
 /** Messages to the player worker (it owns the canvas and the decoders). */
 export type PlayerRequest =
@@ -11,8 +12,10 @@ export type PlayerRequest =
       id: number;
       /** As the phone's renderers get it (stellar-core `forNative`). */
       timeline: Timeline;
-      /** The clips' files by uri. */
-      files: Record<string, Blob>;
+      /** Files by uri the worker doesn't have yet (or that changed). */
+      files: Record<string, WorkerMedia>;
+      /** Uris whose file the worker got with an earlier load. */
+      keep: string[];
       /** Output size: the edit's shape at preview quality. */
       width: number;
       height: number;

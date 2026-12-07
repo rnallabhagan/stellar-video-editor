@@ -1,28 +1,32 @@
-import { useState, type ReactElement } from 'react';
-import { EditorScreens } from '../temporary/EditorScreens';
-import { NavigatorProvider, createMemoryNavigator } from '../temporary/router';
+import type { ReactElement } from 'react';
+import type { ThemeMode } from '../theme/themeMode';
 import { ThemeProvider } from '../theme/ThemeProvider';
+import { EditorScreens } from './EditorScreens';
+import { EditorFrame } from './frame';
 import type { Services } from './services';
 import { ServicesContext } from './servicesContext';
+import { ViewProvider, type CloseEvent, type ViewStoreApi } from './view';
 
-/**
- * The editor's screens for one edit, starting on Making video. Leaving
- * the editor's screens calls [onLeave].
- */
+/** The whole editor for one edit: its services, theme, frame and screens. */
 export function EditorRoot({
   services,
-  onLeave,
+  views,
+  theme,
+  onClose,
 }: {
   services: Services;
-  onLeave: () => void;
+  views: ViewStoreApi;
+  theme: ThemeMode;
+  onClose: (event: CloseEvent) => void;
 }): ReactElement {
-  const [navigator] = useState(() => createMemoryNavigator('/new/making'));
   return (
     <ServicesContext.Provider value={services}>
-      <ThemeProvider>
-        <NavigatorProvider navigator={navigator}>
-          <EditorScreens onLeave={onLeave} />
-        </NavigatorProvider>
+      <ThemeProvider mode={theme}>
+        <EditorFrame>
+          <ViewProvider store={views} onClose={onClose}>
+            <EditorScreens />
+          </ViewProvider>
+        </EditorFrame>
       </ThemeProvider>
     </ServicesContext.Provider>
   );

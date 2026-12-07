@@ -1,5 +1,5 @@
 /**
- * Bundled fonts (android/app/src/main/assets/fonts, each with its OFL
+ * Bundled fonts (public-assets/fonts, each with its OFL
  * text next to it), credited on the credits screen. SIL OFL 1.1 only.
  */
 export type FontCredit = {

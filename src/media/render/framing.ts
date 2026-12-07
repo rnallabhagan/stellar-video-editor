@@ -13,7 +13,7 @@ export type PictureParams = {
   frameHeight: number;
   /** The file's own clockwise rotation (its metadata). */
   fileRotation: number;
-  /** The clip's extra clockwise turn (Phase 14). */
+  /** The clip's extra clockwise turn. */
   turn?: number;
   flipH?: boolean;
   flipV?: boolean;

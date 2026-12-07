@@ -5,13 +5,15 @@ import { createEditStore } from 'stellar-core/state/editStore';
 import type { Project } from 'stellar-core/types/project';
 import { createServices, type Services } from '../app/services';
 import { ServicesContext } from '../app/servicesContext';
-import { ThemeProvider } from '../theme/ThemeProvider';
-import { EditorScreens } from '../temporary/EditorScreens';
+import { EditorScreens } from '../app/EditorScreens';
 import {
-  NavigatorProvider,
-  createMemoryNavigator,
-  type MemoryNavigator,
-} from '../temporary/router';
+  ViewProvider,
+  createViewStore,
+  type CloseEvent,
+  type EditorView,
+  type ViewStoreApi,
+} from '../app/view';
+import { ThemeProvider } from '../theme/ThemeProvider';
 import { fakePlayerFactory } from './fakePlayer';
 
 /** Fresh services on an empty in-memory IndexedDB. */
@@ -53,20 +55,21 @@ export function makeProject(
   };
 }
 
-/** The editor's screens at [path] with [services]; returns the navigator too. */
+/** The editor's screens at [view] with [services]; returns the view store and the close events too. */
 export function renderApp(
-  path: string,
+  view: EditorView,
   services: Services = testServices(),
-): RenderResult & { router: MemoryNavigator } {
-  const router = createMemoryNavigator(path);
+): RenderResult & { views: ViewStoreApi; closes: CloseEvent[] } {
+  const views = createViewStore(view);
+  const closes: CloseEvent[] = [];
   const result = render(
     <ServicesContext.Provider value={services}>
       <ThemeProvider>
-        <NavigatorProvider navigator={router}>
+        <ViewProvider store={views} onClose={event => closes.push(event)}>
           <EditorScreens />
-        </NavigatorProvider>
+        </ViewProvider>
       </ThemeProvider>
     </ServicesContext.Provider>,
   );
-  return { ...result, router };
+  return { ...result, views, closes };
 }

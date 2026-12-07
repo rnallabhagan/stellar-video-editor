@@ -12,7 +12,7 @@ import { MIN_SCORE, peakTime } from './select';
 /**
  * Trim (owner's Edit video design, 2026-11-25): the selected clip's part of
  * its source video, chosen by dragging two edges on a filmstrip of the
- * whole source, with "Find best part" from the cached scores (§9.3, no new
+ * whole source, with "Find best part" from the cached scores (no new
  * analysis). Pure helpers.
  */
 

@@ -16,8 +16,8 @@ export type Choice<T extends string | number> = {
 };
 
 /**
- * A vertical list where one choice is on, with a check (design 05 Size
- * list). A radio group: arrow keys move the choice, Tab leaves the list.
+ * A vertical list where one choice is on, with a check (like the
+ * Size list). A radio group: arrow keys move the choice, Tab leaves the list.
  */
 export function ChoiceList<T extends string | number>({
   label,

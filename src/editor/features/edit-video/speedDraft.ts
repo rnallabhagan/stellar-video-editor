@@ -19,7 +19,7 @@ export const START_RAMP: readonly RampPoint[] = [
 ];
 
 /**
- * Speed's draft (web design 06): nothing changes in the edit until Apply.
+ * Speed's draft: nothing changes in the edit until Apply.
  * The selected point lives apart (selecting doesn't change the video).
  */
 export type SpeedDraft = {

@@ -1,5 +1,5 @@
 /**
- * A bundled music track and its beat grid (CLAUDE.md §9.6). The grid JSON
+ * A bundled music track and its beat grid. The grid JSON
  * is produced offline by a tool in tools/ and shipped with the audio.
  */
 export type Track = {
@@ -15,7 +15,7 @@ export type Track = {
   audioUri: string;
   /** Group in the music sheet. */
   mood?: TrackMood;
-  /** Who made it and under which license (§14b, Music credits screen). */
+  /** Who made it and under which license (Music credits screen). */
   credit?: TrackCredit;
 };
 
@@ -23,7 +23,7 @@ export type Track = {
 export const TRACK_MOODS = ['upbeat', 'chill'] as const;
 export type TrackMood = (typeof TRACK_MOODS)[number];
 
-/** License and source of a bundled track. Only CC0 or CC BY (§14b). */
+/** License and source of a bundled track. Only CC0 or CC BY. */
 export type TrackCredit = {
   artist: string;
   license: 'CC0 1.0' | 'CC BY 3.0' | 'CC BY 4.0';

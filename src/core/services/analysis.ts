@@ -51,7 +51,7 @@ export type AnalysisDeps = {
     'probe' | 'analyzeClip' | 'getAnalyzerVersion' | 'errorCodeOf'
   >;
   cache: AnalysisCache;
-  /** The editing mode's features now (CLAUDE.md §1 "Feature modes"). */
+  /** The editing mode's features now (Standard or Advanced). */
   features?: () => Features;
 };
 

@@ -2,7 +2,7 @@ import type { Timeline, TimelineClip } from '../types/timeline';
 import { editSecOf, speedOf } from './edit';
 
 /**
- * Cover (Share, owner's design 2026-11-24): apps show a video's first frame
+ * Cover (Share): apps show a video's first frame
  * as its thumbnail, so the frame the user picks is put at the very start of
  * the saved video for a moment. Pure helpers.
  */

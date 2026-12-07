@@ -1,13 +1,8 @@
-import {
-  FaceLandmarker,
-  type Category,
-  type FaceLandmarkerResult,
-  type NormalizedLandmark,
+import type {
+  Category,
+  FaceLandmarkerResult,
+  NormalizedLandmark,
 } from '@mediapipe/tasks-vision';
-// Served by the app itself (bundled as files), never from a CDN.
-import loaderUrl from '@mediapipe/tasks-vision/vision_wasm_module_internal.js?url';
-import wasmUrl from '@mediapipe/tasks-vision/vision_wasm_module_internal.wasm?url';
-import modelUrl from '../../../assets/models/face_landmarker.task?url';
 import type { FaceFinder } from './faceFinder';
 import type { FoundFace } from './faceMeasure';
 import {
@@ -18,6 +13,32 @@ import {
   mergeFaces,
 } from './faceTiles';
 import type { GreyImage } from './uprightImage';
+
+/**
+ * Where MediaPipe's files are: served by the host with the editor's other
+ * assets (`<assetsUrl>models/`), never from a CDN.
+ */
+export type FaceAssets = {
+  wasmLoaderPath: string;
+  wasmBinaryPath: string;
+  modelAssetPath: string;
+};
+
+/** The face files under the host's assets URL. */
+export function faceAssetsAt(assetsUrl: string): FaceAssets {
+  const base = new URL(
+    'models/',
+    new URL(
+      assetsUrl.endsWith('/') ? assetsUrl : `${assetsUrl}/`,
+      typeof location === 'undefined' ? undefined : location.href,
+    ),
+  ).href;
+  return {
+    wasmLoaderPath: `${base}vision_wasm_module_internal.js`,
+    wasmBinaryPath: `${base}vision_wasm_module_internal.wasm`,
+    modelAssetPath: `${base}face_landmarker.task`,
+  };
+}
 
 /** More faces than this in one frame are not counted (each costs time). */
 export const MAX_FACES = 10;
@@ -42,14 +63,21 @@ export const DETECTOR_WIDTH_RATIO = 1.2;
  * every browser we support analyses in a worker anyway. Workers must be
  * built as ES modules (Vite `worker.format: 'es'`).
  */
-export async function createMediaPipeFaceFinder(): Promise<FaceFinder> {
+export async function createMediaPipeFaceFinder(
+  assets: FaceAssets,
+): Promise<FaceFinder> {
   if (typeof document !== 'undefined') {
     throw new Error('Face detection runs in the analysis worker only.');
   }
+  // Loaded on first use: Standard mode never downloads MediaPipe.
+  const { FaceLandmarker } = await import('@mediapipe/tasks-vision');
   const landmarker = await FaceLandmarker.createFromOptions(
-    { wasmLoaderPath: loaderUrl, wasmBinaryPath: wasmUrl },
     {
-      baseOptions: { modelAssetPath: modelUrl, delegate: 'CPU' },
+      wasmLoaderPath: assets.wasmLoaderPath,
+      wasmBinaryPath: assets.wasmBinaryPath,
+    },
+    {
+      baseOptions: { modelAssetPath: assets.modelAssetPath, delegate: 'CPU' },
       runningMode: 'IMAGE',
       numFaces: MAX_FACES,
       outputFaceBlendshapes: true,

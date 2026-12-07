@@ -79,7 +79,7 @@ export function ClipPanel({
   onDuplicate: () => void;
   /** Trim (its screen also finds the best part); null until it can open. */
   onTrim: (() => void) | null;
-  /** Opens Speed (design 06). */
+  /** Opens Speed. */
   onSpeed: () => void;
   onDelete: () => void;
   onVolume: (volume: number) => void;

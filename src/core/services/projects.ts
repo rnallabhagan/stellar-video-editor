@@ -33,7 +33,7 @@ export interface ProjectService {
    * Loads a saved project into the edit store. Signals come from the
    * analysis cache only (no re-analysis); videos missing from it just can't
    * be re-scored. Sources that can't be reached at all are listed as
-   * missing, so the editor can offer to pick them again (Relink, §11).
+   * missing, so the editor can offer to pick them again (Relink).
    */
   openSavedProject(id: string): Promise<Project | null>;
 }
@@ -106,7 +106,7 @@ export function createProjectService({
    * A saved edit opens at once; its sources are checked here in the
    * background, a few at a time (a cloud-backed video can take many
    * seconds to open). Signals come from the analysis cache only; sources
-   * that can't be reached are listed as missing (Relink, §11).
+   * that can't be reached are listed as missing (Relink).
    */
   async function checkSources(project: Project): Promise<void> {
     const uris = project.sourceUris;

@@ -1,38 +1,21 @@
-import {
-  useCallback,
-  useMemo,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { ThemeContext, type ThemeState } from './themeContext';
-import { isThemeMode, saveTheme, type ThemeMode } from './themeMode';
-
-/** The mode theme-init.js already put on <html>, or Night. */
-function initialMode(): ThemeMode {
-  const current = document.documentElement.dataset.theme;
-  return isThemeMode(current) ? current : 'night';
-}
+import type { ThemeMode } from './themeMode';
 
 /**
- * Keeps <html data-theme> and the saved choice in step with React. Colors
- * come from CSS variables (styles/tokens.css), so components never need to
- * know the theme to draw themselves.
+ * The editor's theme. Colors come from CSS variables (styles/tokens.css)
+ * under the editor's own frame (`data-theme`), never the host page's.
  */
 export function ThemeProvider({
+  mode: initialMode = 'night',
   children,
 }: {
+  /** The host's choice; Night by default. */
+  mode?: ThemeMode;
   children: ReactNode;
 }): ReactElement {
-  const [mode, setModeState] = useState<ThemeMode>(initialMode);
-
-  const setMode = useCallback((next: ThemeMode) => {
-    document.documentElement.dataset.theme = next;
-    saveTheme(next);
-    setModeState(next);
-  }, []);
-
-  const value = useMemo<ThemeState>(() => ({ mode, setMode }), [mode, setMode]);
+  const [mode, setMode] = useState<ThemeMode>(initialMode);
+  const value = useMemo<ThemeState>(() => ({ mode, setMode }), [mode]);
   return (
     <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
   );

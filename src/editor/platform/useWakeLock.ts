@@ -6,7 +6,7 @@ type WakeLockLike = {
 };
 
 /**
- * Keeps the screen on while `active` (Screen Wake Lock; design 03: while a
+ * Keeps the screen on while `active` (Screen Wake Lock; while a
  * video is being made). Browsers drop the lock when the tab is hidden, so
  * it is asked for again when the tab comes back. Silently does nothing
  * where the browser has no wake lock.

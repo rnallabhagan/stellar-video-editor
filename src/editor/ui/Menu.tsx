@@ -7,6 +7,8 @@ import {
   type ReactElement,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useLayer } from '../app/frame';
+import { deepActiveElement } from '../platform/activeElement';
 import { Icon, type IconName } from './Icon';
 import styles from './Menu.module.css';
 
@@ -57,8 +59,9 @@ export function Menu({
 }: MenuProps): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState(at);
+  const layer = useLayer();
   const opener = useRef<Element | null>(
-    typeof document === 'undefined' ? null : document.activeElement,
+    typeof document === 'undefined' ? null : deepActiveElement(),
   );
 
   // Keep it on screen.
@@ -78,7 +81,9 @@ export function Menu({
       ?.querySelector<HTMLButtonElement>('[role^="menuitem"]:not(:disabled)')
       ?.focus();
     const onPointerDown = (event: PointerEvent): void => {
-      if (!ref.current?.contains(event.target as Node)) onClose();
+      // The path, not the target: inside a shadow root the page sees only its host.
+      const menu = ref.current;
+      if (!menu || !event.composedPath().includes(menu)) onClose();
     };
     document.addEventListener('pointerdown', onPointerDown, true);
     return () => {
@@ -93,9 +98,7 @@ export function Menu({
         '[role^="menuitem"]:not(:disabled)',
       ) ?? [],
     );
-    const current = buttons.indexOf(
-      document.activeElement as HTMLButtonElement,
-    );
+    const current = buttons.indexOf(deepActiveElement() as HTMLButtonElement);
     const move = (to: number): void => {
       event.preventDefault();
       buttons[(to + buttons.length) % buttons.length]?.focus();
@@ -158,6 +161,6 @@ export function Menu({
         </button>
       ))}
     </div>,
-    document.body,
+    layer,
   );
 }

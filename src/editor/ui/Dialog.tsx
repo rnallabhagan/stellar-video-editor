@@ -5,6 +5,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { deepActiveElement } from '../platform/activeElement';
 import styles from './Dialog.module.css';
 
 interface DialogProps {
@@ -36,7 +37,7 @@ export function Dialog({
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    const opener = document.activeElement;
+    const opener = deepActiveElement();
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open', ''); // older test DOMs
     return () => {

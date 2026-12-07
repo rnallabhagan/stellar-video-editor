@@ -1,16 +1,28 @@
 /** One font the editor uses: the UI's, and the title styles' (under their file names). */
 type FontSpec = { family: string; file: string; weight?: string };
 
+/**
+ * Every family has a "Stellar " prefix: fonts are registered on the page
+ * (shadow roots can't hold them), and a host's own "Archivo" must never be
+ * replaced by ours, or ours by theirs.
+ */
 const FONTS: readonly FontSpec[] = [
-  { family: 'Archivo', file: 'Archivo-Regular.ttf', weight: '400' },
-  { family: 'Archivo', file: 'Archivo-Medium.ttf', weight: '500' },
-  { family: 'Archivo', file: 'Archivo-SemiBold.ttf', weight: '600' },
-  { family: 'JetBrains Mono', file: 'JetBrainsMono-Medium.ttf', weight: '500' },
-  { family: 'Anton-Regular', file: 'Anton-Regular.ttf' },
-  { family: 'Archivo-SemiBold', file: 'Archivo-SemiBold.ttf' },
-  { family: 'DMSerifDisplay-Regular', file: 'DMSerifDisplay-Regular.ttf' },
-  { family: 'JetBrainsMono-Medium', file: 'JetBrainsMono-Medium.ttf' },
-  { family: 'PatrickHand-Regular', file: 'PatrickHand-Regular.ttf' },
+  { family: 'Stellar Archivo', file: 'Archivo-Regular.ttf', weight: '400' },
+  { family: 'Stellar Archivo', file: 'Archivo-Medium.ttf', weight: '500' },
+  { family: 'Stellar Archivo', file: 'Archivo-SemiBold.ttf', weight: '600' },
+  {
+    family: 'Stellar JetBrains Mono',
+    file: 'JetBrainsMono-Medium.ttf',
+    weight: '500',
+  },
+  { family: 'Stellar Anton-Regular', file: 'Anton-Regular.ttf' },
+  { family: 'Stellar Archivo-SemiBold', file: 'Archivo-SemiBold.ttf' },
+  {
+    family: 'Stellar DMSerifDisplay-Regular',
+    file: 'DMSerifDisplay-Regular.ttf',
+  },
+  { family: 'Stellar JetBrainsMono-Medium', file: 'JetBrainsMono-Medium.ttf' },
+  { family: 'Stellar PatrickHand-Regular', file: 'PatrickHand-Regular.ttf' },
 ];
 
 /**

@@ -6,7 +6,9 @@ import type {
 import { MediaError } from '../errors';
 import type { MediaBlob } from '../probe/probe';
 import type { AnalyzeRequest, AnalyzeResponse } from '../workers/protocol';
+import { toWorker } from '../remote/remoteMedia';
 import { analyzeBlob } from './analyzeBlob';
+import type { FaceAssets } from './faces/mediapipeFaces';
 
 /** Runs clip analysis somewhere: a Web Worker (browsers) or this thread. */
 export interface ClipAnalyzer {
@@ -18,15 +20,18 @@ export interface ClipAnalyzer {
   ): Promise<ClipSignals>;
   /** Stops every running analysis; each rejects with E_CANCELLED. */
   cancel(): void;
+  /** Stops for good: running analyses reject and the worker ends. */
+  dispose?(): void;
 }
 
 /** The worker side of the protocol, as the main thread sees it. */
 export type WorkerLike = {
-  postMessage(message: AnalyzeRequest): void;
+  postMessage(message: AnalyzeRequest, transfer?: Transferable[]): void;
   addEventListener(
     type: 'message',
     listener: (event: MessageEvent<AnalyzeResponse>) => void,
   ): void;
+  terminate?(): void;
 };
 
 /**
@@ -55,6 +60,7 @@ export function createInlineAnalyzer(): ClipAnalyzer {
  */
 export function createWorkerAnalyzer(
   makeWorker: () => WorkerLike,
+  faceAssets?: FaceAssets,
 ): ClipAnalyzer {
   let worker: WorkerLike | null = null;
   let nextId = 1;
@@ -64,6 +70,7 @@ export function createWorkerAnalyzer(
       resolve: (signals: ClipSignals) => void;
       reject: (error: MediaError) => void;
       onProgress: (event: AnalyzeProgress) => void;
+      release: () => void;
     }
   >();
 
@@ -78,6 +85,7 @@ export function createWorkerAnalyzer(
         return;
       }
       running.delete(data.id);
+      job.release();
       if (data.type === 'result') job.resolve(data.signals);
       else job.reject(new MediaError(data.code, data.message));
     });
@@ -89,14 +97,27 @@ export function createWorkerAnalyzer(
     analyze(uri, file, options, onProgress) {
       const id = nextId++;
       return new Promise<ClipSignals>((resolve, reject) => {
-        running.set(id, { resolve, reject, onProgress });
-        connect().postMessage({ type: 'analyze', id, uri, file, options });
+        const sent = toWorker(file);
+        running.set(id, { resolve, reject, onProgress, release: sent.release });
+        connect().postMessage(
+          { type: 'analyze', id, uri, file: sent.value, options, faceAssets },
+          sent.transfer,
+        );
       });
     },
     cancel() {
       for (const id of running.keys()) {
         worker?.postMessage({ type: 'cancel', id });
       }
+    },
+    dispose() {
+      for (const job of running.values()) {
+        job.release();
+        job.reject(new MediaError('E_CANCELLED', 'The editor closed.'));
+      }
+      running.clear();
+      worker?.terminate?.();
+      worker = null;
     },
   };
 }

@@ -73,7 +73,7 @@ export function formatMegabytes(bytes: number): string {
 const HIGH_RATE_MIN = 49;
 
 /**
- * "Same as clips" (Export, owner's design 2026-11-24): 60 fps when at least
+ * "Same as clips" (Export): 60 fps when at least
  * half of the edit's time comes from clips filmed at 50/60 fps and the
  * encoder can save 60 fps ([can60]); otherwise 30. Clips with no known
  * rate (photos, older files) count as 30.

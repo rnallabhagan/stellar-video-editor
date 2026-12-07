@@ -9,8 +9,11 @@ import {
 } from 'stellar-core/utils/exportSize';
 import { formatDuration } from 'stellar-core/utils/format';
 import { editLengthSec } from 'stellar-core/engine/edit';
-import { errorCodeOf, exportEdit, type ExportFile } from 'stellar-media-web';
+import { outputSize } from 'stellar-core/engine/frame';
+import { errorCodeOf, exportEdit } from 'stellar-media-web';
+import type { ExportResult } from '../../app/services';
 import { useServices } from '../../app/servicesContext';
+import { useLeaveWarning } from '../../platform/useLeaveWarning';
 import { strings } from '../../i18n/en';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
@@ -20,6 +23,11 @@ const t = strings.edit.exportDialog;
 /** Wall-clock ms (outside render: elapsed and time left while saving). */
 const clockNow = (): number => Date.now();
 const heightText = (h: ExportHeight): string => (h === 2160 ? '4K' : `${h}p`);
+/**
+ * The longest video exported: the MP4 is made in memory before the host
+ * takes it, and phones run out of memory on longer ones.
+ */
+export const MAX_EXPORT_SEC = 10 * 60;
 
 type State =
   | { kind: 'settings' }
@@ -32,41 +40,20 @@ type State =
       stalled: boolean;
       height: ExportHeight;
     }
+  /** The video is made; the host is taking it (its onExport). */
+  | { kind: 'finishing'; result: ExportResult }
+  /** The host's onExport failed: the video is kept to try again. */
+  | { kind: 'handoffFailed'; result: ExportResult }
   | { kind: 'saved'; name: string; bytes: number };
 
-type SaveHandle = {
-  createWritable: () => Promise<ExportFile>;
-  getFile: () => Promise<File>;
-};
-type SavePicker = (options: {
-  suggestedName: string;
-  types: { description: string; accept: Record<string, string[]> }[];
-}) => Promise<SaveHandle>;
-
-/**
- * Without the save dialog: a file in the browser's own private storage
- * (OPFS) to stream into, handed over as a download, then removed. Keeps a
- * long edit out of memory where createWritable exists; null elsewhere (the
- * export then makes a Blob).
- */
-async function scratchFile(): Promise<{
-  handle: SaveHandle;
-  remove: () => void;
-} | null> {
-  try {
-    const root = await navigator.storage.getDirectory();
-    const name = `export-${Date.now()}.mp4`;
-    const handle = (await root.getFileHandle(name, {
-      create: true,
-    })) as unknown as SaveHandle;
-    if (typeof handle.createWritable !== 'function') return null;
-    return {
-      handle,
-      remove: () => void root.removeEntry(name).catch(() => undefined),
-    };
-  } catch {
-    return null;
-  }
+/** Without a host to take the video: a download (for trying the editor alone). */
+function download(result: ExportResult): void {
+  const url = URL.createObjectURL(result.blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = result.fileName;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /** A file name without characters file systems refuse. */
@@ -74,11 +61,10 @@ const safeName = (name: string): string =>
   name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Stellar edit';
 
 /**
- * Export (web design 11): a dialog over the editor. Settings in one row,
- * the sound, the file name; Save video… asks where (the browser's save
- * dialog, else a download), then encodes in this browser with progress,
- * elapsed and time left. Failures say where the encoder stopped and offer
- * Try 720p after a 1080p failure.
+ * Export: a dialog over the editor. Settings in one row, the sound, the
+ * file name; Export encodes in this browser with progress, elapsed and
+ * time left, then hands the video to the host (its onExport). Failures
+ * say where the encoder stopped and offer Try 720p after a 1080p failure.
  */
 export function ExportDialog({
   title,
@@ -87,6 +73,7 @@ export function ExportDialog({
   height,
   fps,
   onClose,
+  onDone,
 }: {
   title: string;
   timeline: Timeline;
@@ -94,10 +81,12 @@ export function ExportDialog({
   height: ExportHeight;
   fps: number;
   onClose: () => void;
+  /** The host has the video: the editor is done. */
+  onDone: () => void;
 }): ReactElement {
-  const { resolveMediaFile } = useServices();
+  const { resolveMediaFile, deliverExport, exportFileName } = useServices();
   const ids = useId();
-  const [name, setName] = useState(title);
+  const [name, setName] = useState(exportFileName ?? title);
   const [state, setState] = useState<State>({ kind: 'settings' });
   const abort = useRef<AbortController | null>(null);
   // Now, for the clock under the progress (it moves even between frames).
@@ -105,6 +94,9 @@ export function ExportDialog({
   const lengthSec = editLengthSec(timeline.clips);
   const rate: 30 | 60 = fps >= 60 ? 60 : 30;
   const music = timeline.music.off ? null : getTrack(timeline.music.trackId);
+  const tooLong = lengthSec > MAX_EXPORT_SEC;
+  // Closing the tab mid-export loses the video: the browser asks first.
+  useLeaveWarning(state.kind === 'saving' || state.kind === 'finishing');
 
   // The clock under the progress moves even between frames.
   useEffect(() => {
@@ -114,64 +106,60 @@ export function ExportDialog({
   }, [state.kind]);
   useEffect(() => () => abort.current?.abort(), []);
 
+  /** Hands the made video to the host; kept to try again if that fails. */
+  const deliver = async (result: ExportResult): Promise<void> => {
+    if (!deliverExport) {
+      download(result);
+      setState({
+        kind: 'saved',
+        name: result.fileName,
+        bytes: result.blob.size,
+      });
+      return;
+    }
+    setState({ kind: 'finishing', result });
+    try {
+      await deliverExport(result);
+      setState({
+        kind: 'saved',
+        name: result.fileName,
+        bytes: result.blob.size,
+      });
+    } catch {
+      setState({ kind: 'handoffFailed', result });
+    }
+  };
+
   const save = async (at: ExportHeight): Promise<void> => {
     const fileName = `${safeName(name)}.mp4`;
-    const picker = (window as Window & { showSaveFilePicker?: SavePicker })
-      .showSaveFilePicker;
-    let handle: SaveHandle | null = null;
-    if (picker) {
-      try {
-        handle = await picker({
-          suggestedName: fileName,
-          types: [
-            { description: 'MP4 video', accept: { 'video/mp4': ['.mp4'] } },
-          ],
-        });
-      } catch {
-        return; // the save dialog was closed: stay on the settings
-      }
-    }
     const controller = new AbortController();
     abort.current = controller;
     const startedAt = clockNow();
     setState({ kind: 'saving', progress: 0, startedAt, editSec: 0 });
     let reached = 0;
-    const scratch = handle ? null : await scratchFile();
     try {
-      // Straight into a file (the chosen one, else a private one that
-      // becomes the download), so a long edit never sits in memory.
-      const target = handle ?? scratch?.handle ?? null;
-      const file = target ? await target.createWritable() : undefined;
+      // In memory: the host gets one Blob.
       const blob = await exportEdit(forNative(timeline, signals), {
         height: at,
         fps: rate,
         resolveFile: resolveMediaFile,
         signal: controller.signal,
-        file,
         onProgress: p => {
           reached = p.editSec;
           setState({ kind: 'saving', startedAt, ...p });
         },
       });
-      if (handle) {
-        const saved = await handle.getFile();
-        setState({ kind: 'saved', name: fileName, bytes: saved.size });
-        return;
-      }
-      const made = scratch ? await scratch.handle.getFile() : blob;
-      if (!made) throw new Error('No file was made.');
-      const url = URL.createObjectURL(made);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      a.click();
-      window.setTimeout(() => {
-        URL.revokeObjectURL(url);
-        scratch?.remove();
-      }, 60_000);
-      setState({ kind: 'saved', name: fileName, bytes: made.size });
+      if (!blob) throw new Error('No video was made.');
+      const { width, height: h } = outputSize(timeline.aspect, at);
+      abort.current = null;
+      await deliver({
+        blob,
+        fileName,
+        durationSec: lengthSec,
+        width,
+        height: h,
+      });
     } catch (error) {
-      scratch?.remove();
       if (errorCodeOf(error) === 'E_CANCELLED') {
         setState({ kind: 'settings' });
         return;
@@ -225,15 +213,21 @@ export function ExportDialog({
                 autoFocus
                 onChange={e => setName(e.currentTarget.value)}
                 onKeyDown={e => {
-                  if (e.key === 'Enter') void save(height);
+                  if (e.key === 'Enter' && !tooLong) void save(height);
                 }}
               />
               <span className={styles.ext}>.mp4</span>
             </div>
-            <p className={styles.note}>{t.note}</p>
+            <p className={styles.note}>
+              {tooLong ? t.tooLong(formatDuration(MAX_EXPORT_SEC)) : t.note}
+            </p>
             <div className="dialog-actions">
               <Button onClick={close}>{t.cancel}</Button>
-              <Button variant="primary" onClick={() => void save(height)}>
+              <Button
+                variant="primary"
+                disabled={tooLong}
+                onClick={() => void save(height)}
+              >
                 {t.save}
               </Button>
             </div>
@@ -299,6 +293,27 @@ export function ExportDialog({
             </div>
           </>
         );
+      case 'finishing':
+        return (
+          <p className={styles.savingName} role="status">
+            {t.finishing}
+          </p>
+        );
+      case 'handoffFailed': {
+        const { result } = state;
+        return (
+          <>
+            <p className={styles.failTitle}>{t.handoffFailedTitle}</p>
+            <p className={styles.note}>{t.handoffFailedBody}</p>
+            <div className="dialog-actions">
+              <Button onClick={close}>{t.cancel}</Button>
+              <Button variant="primary" onClick={() => void deliver(result)}>
+                {t.tryAgain}
+              </Button>
+            </div>
+          </>
+        );
+      }
       case 'saved':
         return (
           <>
@@ -310,7 +325,10 @@ export function ExportDialog({
               <Button onClick={() => setState({ kind: 'settings' })}>
                 {t.saveAgain}
               </Button>
-              <Button variant="primary" onClick={onClose}>
+              <Button
+                variant="primary"
+                onClick={deliverExport ? onDone : onClose}
+              >
                 {t.done}
               </Button>
             </div>
@@ -323,7 +341,11 @@ export function ExportDialog({
     <Dialog
       title={t.title}
       description={t.subtitle(title, formatDuration(lengthSec))}
-      onClose={state.kind === 'saving' ? () => undefined : close}
+      onClose={
+        state.kind === 'saving' || state.kind === 'finishing'
+          ? () => undefined
+          : close
+      }
     >
       {body()}
     </Dialog>

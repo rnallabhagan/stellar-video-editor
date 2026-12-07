@@ -6,7 +6,7 @@ import {
   type EditStoreApi,
 } from './editStore';
 
-/** Undo steps kept (§3.2 Studio: last 20). */
+/** Undo steps kept: the last 20. */
 export const UNDO_LIMIT = 20;
 /** Changes with the same key this close together (one drag) share one Undo. */
 export const COALESCE_MS = 1500;
@@ -28,7 +28,7 @@ export type HistoryState = {
   lastKey: string;
   lastAt: number;
   /**
-   * Remembers the edit before a change and then makes it (§3.2: Undo
+   * Remembers the edit before a change and then makes it (Undo
    * covers every tool, on Your edit and Timeline alike).
    */
   change: (

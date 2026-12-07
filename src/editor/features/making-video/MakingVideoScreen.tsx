@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { useNavigate } from '../../temporary/router';
+import { useViewActions } from '../../app/view';
+import { makingError } from '../../host/errorCodes';
+import { UNSAVED_ID } from '../edit-video/useOpenEdit';
 import { makingProgress } from 'stellar-core/services/making';
 import { etaSeconds, stepStates } from 'stellar-core/utils/analyzingProgress';
 import { useStore } from 'zustand';
 import { useServices } from '../../app/servicesContext';
 import { strings } from '../../i18n/en';
-import { useLeaveWarning } from '../../platform/useLeaveWarning';
 import { useWakeLock } from '../../platform/useWakeLock';
 import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
@@ -20,13 +21,12 @@ const t = strings.making;
 const RAIL_TICKS = 40;
 
 /**
- * Making video (web design 03): honest progress while Stellar reads each
- * clip in a worker, the best parts boxed as they're found, then straight
- * to Edit video. Cancel goes back to Chosen clips with them as they were.
- * Keeps the screen awake and asks before the tab is closed.
+ * Making video: honest progress while each clip is read in a worker, the
+ * best parts boxed as they're found, then straight to Edit video. Cancel
+ * closes the editor; so does Close after a failure. Keeps the screen awake.
  */
 export function MakingVideoScreen(): ReactElement | null {
-  const navigate = useNavigate();
+  const { go, close } = useViewActions();
   const { maker, edit, chosen, mediaLibrary } = useServices();
   const making = useStore(maker);
   const timeline = useStore(edit, s => s.timeline);
@@ -36,7 +36,6 @@ export function MakingVideoScreen(): ReactElement | null {
 
   const running = making.status === 'reading' || making.status === 'finishing';
   useWakeLock(running);
-  useLeaveWarning(running);
 
   // The time left moves once a second.
   useEffect(() => {
@@ -45,16 +44,17 @@ export function MakingVideoScreen(): ReactElement | null {
     return () => clearInterval(timer);
   }, [running]);
 
-  // Where the run goes next: the edit, or back to the clips.
+  // Where the run goes next: the edit, or out of the editor.
   useEffect(() => {
     if (making.status === 'made') {
-      void navigate(`/edit/${making.projectId ?? 'unsaved'}`, {
-        replace: true,
-      });
-    } else if (making.status === 'idle' || making.status === 'cancelled') {
-      void navigate('/new', { replace: true });
+      go(
+        { name: 'edit', id: making.projectId ?? UNSAVED_ID },
+        { replace: true },
+      );
+    } else if (making.status === 'cancelled') {
+      close({ reason: 'cancelled' });
     }
-  }, [making.status, making.projectId, navigate]);
+  }, [making.status, making.projectId, go, close]);
 
   // Leaving the page any way (back, a link) stops the run. React's dev
   // check mounts twice; a microtask lets the second mount keep it going.
@@ -84,6 +84,8 @@ export function MakingVideoScreen(): ReactElement | null {
         .catch(() => uris)
         .then(() => maker.getState().start(uris, { mode, order: clipOrder }));
     };
+    const leaveFailed = (): void =>
+      close({ reason: 'failed', error: makingError(making) });
     return (
       <div className={styles.failedPage}>
         <section
@@ -109,14 +111,12 @@ export function MakingVideoScreen(): ReactElement | null {
                 <Button variant="primary" onClick={tryAgain}>
                   {t.tryAgain}
                 </Button>
-                <Button onClick={() => void navigate('/new')}>
-                  {t.backToClips}
-                </Button>
+                <Button onClick={leaveFailed}>{strings.closeEditor}</Button>
               </>
             ) : (
               // Nothing worth keeping: the same clips would fail again.
-              <Button variant="primary" onClick={() => void navigate('/new')}>
-                {t.backToClips}
+              <Button variant="primary" onClick={leaveFailed}>
+                {strings.closeEditor}
               </Button>
             )}
           </div>

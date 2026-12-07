@@ -1,22 +1,9 @@
-import { resolveTheme, saveTheme, THEME_KEY } from '../themeMode';
-
-const CASES: [search: string, saved: string | null, expected: string][] = [
-  ['', null, 'night'],
-  ['', 'light', 'light'],
-  ['', 'system', 'system'],
-  ['?theme=light', 'night', 'light'],
-  ['?theme=night', 'light', 'night'],
-  ['?theme=pink', 'light', 'light'],
-  ['', 'pink', 'night'],
-];
+import { isThemeMode } from '../themeMode';
 
 describe('theme mode', () => {
-  it.each(CASES)('search %j + saved %j → %s', (search, saved, expected) => {
-    expect(resolveTheme(search, saved)).toBe(expected);
-  });
-
-  it('saves the choice', () => {
-    saveTheme('light');
-    expect(localStorage.getItem(THEME_KEY)).toBe('light');
+  it('knows the three modes', () => {
+    expect(['night', 'light', 'system'].every(isThemeMode)).toBe(true);
+    expect(isThemeMode('pink')).toBe(false);
+    expect(isThemeMode(undefined)).toBe(false);
   });
 });

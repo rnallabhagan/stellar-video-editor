@@ -1,7 +1,7 @@
 import type { RampPoint } from '../types/timeline';
 
 /**
- * Clip speed (Phase 14): one speed, or a ramp of points eased on a log
+ * Clip speed: one speed, or a ramp of points eased on a log
  * scale (so 0.5× → 2× looks even) with a flat spot at each point. Pure.
  *
  * The curve is played as RAMP_STEPS equal pieces of the clip's source

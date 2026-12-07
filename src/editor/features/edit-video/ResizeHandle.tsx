@@ -11,7 +11,7 @@ import styles from './ResizeHandle.module.css';
 const KEY_STEP = 24;
 
 /**
- * The handle above the timeline (design 05 `ResizeHandle`, 10 tall, 22 to
+ * The handle above the timeline (10 tall, 22 to
  * grab): drag it, or focus it and use ↑ ↓, to give the timeline more or
  * less room.
  */

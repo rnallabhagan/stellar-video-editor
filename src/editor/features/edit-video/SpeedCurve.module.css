@@ -1,4 +1,4 @@
-/* Speed (web design 06): the timeline panel becomes the speed curve. */
+/* Speed: the timeline panel becomes the speed curve. */
 .panel {
   display: flex;
   flex-direction: column;
@@ -161,7 +161,7 @@
   cursor: default;
 }
 
-@media (max-width: 720px) {
+@container (max-width: 720px) {
   .hint {
     display: none;
   }

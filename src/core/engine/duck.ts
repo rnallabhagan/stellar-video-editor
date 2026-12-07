@@ -4,7 +4,7 @@ import { editSecOf, speedOf } from './edit';
 import { toDb } from './longEdit';
 
 /**
- * Music ducking (Phase 15): the music goes down while the clips' own sound
+ * Music ducking: the music goes down while the clips' own sound
  * has speech in it and comes back up between lines. Built from the clips'
  * audio loudness, as a gain envelope on edit time that native applies to
  * the music (Android GainProcessor, iOS volume ramps). Pure.

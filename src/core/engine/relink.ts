@@ -1,7 +1,7 @@
 import type { TimelineClip } from '../types/timeline';
 
 /**
- * Relink (§11): a source video was moved or deleted and the user picked it
+ * Relink: a source video was moved or deleted and the user picked it
  * again (or a stand-in). Every clip cut from [from] now reads [to]. Clips
  * keep their in-point and length where the new video allows; one that would
  * run past its end slides back, and only a video shorter than the clip

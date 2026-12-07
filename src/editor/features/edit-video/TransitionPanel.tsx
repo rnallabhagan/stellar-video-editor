@@ -23,7 +23,7 @@ import styles from './TransitionPanel.module.css';
 const t = strings.edit.transition;
 
 /**
- * The inspector for a cut (web design 07, `TransitionInspector`): the nine
+ * The inspector for a cut: the nine
  * transitions as tiles of the real two clips (each plays its loop on hover
  * or focus), the length in beats (½ / 1 / 2 / 4; Instant for Cut and Match
  * cut), and the add-on's Centre on the beat. ‹ › walk the cuts. A choice

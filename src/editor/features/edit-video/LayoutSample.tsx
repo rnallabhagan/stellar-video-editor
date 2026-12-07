@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactElement } from 'react';
-import { fontFamilyOf, getTextStyle } from 'stellar-core/catalog/text/styles';
+import { getTextStyle } from 'stellar-core/catalog/text/styles';
 import type { TextMotion, TextOverlay } from 'stellar-core/types/timeline';
-import { drawTexts } from 'stellar-media-web';
+import { drawTexts, editorFontFamilyOf } from 'stellar-media-web';
 
 /** Sample words per layout style, drawn big enough to read on a tile. */
 const SAMPLES: Record<string, Partial<TextOverlay>> = {
@@ -82,7 +82,7 @@ export function LayoutSample({
       if (w > 0 && h > 0) drawTexts(ctx, [sample], sec, w, h);
       if (!still) frame = requestAnimationFrame(draw);
     };
-    const family = fontFamilyOf(getTextStyle(styleId));
+    const family = editorFontFamilyOf(getTextStyle(styleId));
     void (document.fonts?.load(`24px "${family}"`) ?? Promise.resolve())
       .catch(() => undefined)
       .then(() => {

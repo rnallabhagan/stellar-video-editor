@@ -1,7 +1,7 @@
 import type { StellarMediaErrorCode } from 'stellar-core/types/media';
 
 /**
- * A failed media call, with the contract's error code (CLAUDE.md §6.1),
+ * A failed media call, with the contract's error code,
  * the same codes the phone's native module rejects with.
  */
 export class MediaError extends Error {

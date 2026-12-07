@@ -29,7 +29,10 @@ describe('Best parts', () => {
     const services = servicesOn(new IDBFactory(), fakePlayerFactory().make);
     const id = await madeEdit(services);
     const before = services.edit.getState().timeline?.clips ?? [];
-    const { router } = renderApp(`/edit/${id}/best-parts`, services);
+    const { views } = renderApp(
+      { name: 'bestParts', id, clipId: null },
+      services,
+    );
 
     const list = await screen.findByRole(
       'main',
@@ -90,14 +93,17 @@ describe('Best parts', () => {
       { action: 'bestParts' },
     ]);
     await act(() => new Promise(r => setTimeout(r, 0)));
-    expect(router.state.location.pathname).toBe(`/edit/${id}`);
+    expect(views.getState().view).toEqual({ name: 'edit', id });
   });
 
   it('↑ ↓ walk the parts; ⌫ drops; Esc leaves without changes', async () => {
     const services = servicesOn(new IDBFactory(), fakePlayerFactory().make);
     const id = await madeEdit(services);
     const before = services.edit.getState().timeline?.clips;
-    const { router } = renderApp(`/edit/${id}/best-parts`, services);
+    const { views } = renderApp(
+      { name: 'bestParts', id, clipId: null },
+      services,
+    );
     const list = await screen.findByRole(
       'main',
       { name: 'Videos and their parts' },
@@ -125,7 +131,7 @@ describe('Best parts', () => {
 
     fireEvent.keyDown(window, { key: 'Escape' });
     await act(() => new Promise(r => setTimeout(r, 0)));
-    expect(router.state.location.pathname).toBe(`/edit/${id}`);
+    expect(views.getState().view).toEqual({ name: 'edit', id });
     expect(services.edit.getState().timeline?.clips).toBe(before);
   });
 });

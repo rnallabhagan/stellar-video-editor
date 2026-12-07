@@ -55,7 +55,7 @@ export type TimelineControls = {
 };
 
 /**
- * The timeline (design 05 `Timeline`, full width under the viewer): the
+ * The timeline (full width under the viewer): the
  * edit's clips, texts and music against time, the playhead through all of
  * them. Drag along the ruler to move the playhead; ⌘ + wheel or a pinch
  * zooms. Clips are picked, moved and opened from their lane (VideoLane).
@@ -120,7 +120,8 @@ export function Timeline({
   /** The Music lane's menu (right-click or the menu key). */
   onMusicMenu: (at: { x: number; y: number }) => void;
   /** The "+" tile after the last clip: Add clips. */
-  onAddClips: () => void;
+  /** Left out when the host can't hand over more videos. */
+  onAddClips?: () => void;
   /** Add clips' shortcut as shown ("⌘O"). */
   addClipsKey: string;
   /** "+ Text": the Text tool, a new text at the playhead. */

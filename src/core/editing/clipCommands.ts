@@ -92,7 +92,7 @@ export type ClipCommands = {
    */
   setSpeed: (index: number, speed: ClipSpeed) => number | null;
   /**
-   * Transition (design 07): the cut after clip [index] gets [transition]
+   * Transition: the cut after clip [index] gets [transition]
    * (a Cut removes it). Changes of the same cut's length close together are
    * one Undo step (a slider drag).
    */

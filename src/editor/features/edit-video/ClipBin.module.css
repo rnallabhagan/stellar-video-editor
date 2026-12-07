@@ -40,7 +40,7 @@
   box-shadow: var(--focus-ring);
 }
 
-/* Drop videos here (design 05): a dashed card under the list. */
+/* Drop videos here: a dashed card under the list. */
 .drop {
   flex: none;
   margin: var(--space-sm) var(--space-md) var(--space-lg);
@@ -113,8 +113,8 @@
   font-size: 13px;
 }
 
-/* Tablet and narrower: no bin (design 05). */
-@media (max-width: 1179px) {
+/* Tablet and narrower: no bin. */
+@container (max-width: 1179px) {
   .bin {
     display: none;
   }

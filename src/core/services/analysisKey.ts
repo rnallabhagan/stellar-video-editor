@@ -1,5 +1,5 @@
 /**
- * Cache key for one clip's analysis (CLAUDE.md §4 rule 2):
+ * Cache key for one clip's analysis:
  * `uri|size|lastModified|analyzerVersion`.
  *
  * If the file is edited (size/date change) or signal extraction changes

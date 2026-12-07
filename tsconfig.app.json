@@ -27,7 +27,8 @@
     "paths": {
       "stellar-core/*": ["./src/core/*"],
       "stellar-media-web": ["./src/media/index.ts"],
-      "stellar-edition": ["./src/editor/app/noAddOn.ts"]
+      "stellar-edition": ["./src/editor/app/noAddOn.ts"],
+      "stellar-video-editor-entry": ["./src/index.ts"]
     }
   },
   "include": ["src"]

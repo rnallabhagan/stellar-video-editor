@@ -5,11 +5,11 @@ import type { PresetId, Timeline } from 'stellar-core/types/timeline';
 import { pickedMask } from 'stellar-core/utils/analyzingProgress';
 import { poolFlags, poolScores } from 'stellar-core/utils/scoreBars';
 
-/** Bars per clip row (design 03). */
+/** Bars per clip row. */
 export const ROW_BARS = 28;
 
 /**
- * A row's state (design 03 `.done` · `.now` · `.pending`, plus clips that
+ * A row's state (`.done` · `.now` · `.pending`, plus clips that
  * couldn't be read and were left out).
  */
 export type RowState = 'done' | 'now' | 'pending' | 'skipped';

@@ -1,7 +1,8 @@
-import { ALL_FORMATS, BlobSource, CanvasSink, Input } from 'mediabunny';
+import { ALL_FORMATS, CanvasSink, Input } from 'mediabunny';
 import { applyRecipe, filterById } from 'stellar-core/catalog/looks/filters';
 import { MediaError } from '../errors';
 import { asMediaError, type MediaBlob } from '../probe/probe';
+import { sourceOf } from '../remote/remoteMedia';
 
 /** JPEG quality for stills: small enough to keep in a project record. */
 const JPEG_QUALITY = 0.82;
@@ -17,7 +18,7 @@ export async function thumbnailOf(
   maxWidth: number,
 ): Promise<string> {
   const input = new Input({
-    source: new BlobSource(file),
+    source: sourceOf(file),
     formats: ALL_FORMATS,
   });
   try {

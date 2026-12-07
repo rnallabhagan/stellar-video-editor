@@ -12,7 +12,7 @@ import styles from './ToolPanel.module.css';
 const t = strings.edit.look;
 
 /**
- * Filters (web design 09, `FilterInspector`): None + the filters as
+ * Filters: None + the filters as
  * swatches of the clip's own frame, three to a row, by group; Strength;
  * Adjust's sliders; This clip / All clips. Everything is a draft the
  * viewer plays until Done (one Undo step); Cancel or Esc drops it.

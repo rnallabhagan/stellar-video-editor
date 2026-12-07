@@ -1,4 +1,4 @@
-/* 10 tall, 22 to grab (design 05); rose on hover. */
+/* 10 tall, 22 to grab; rose on hover. */
 .handle {
   grid-area: handle;
   position: relative;
@@ -36,7 +36,7 @@
   box-shadow: var(--focus-ring);
 }
 
-@media (max-width: 719px) {
+@container (max-width: 719px) {
   .handle {
     display: none;
   }

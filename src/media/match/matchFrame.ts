@@ -1,4 +1,4 @@
-import { ALL_FORMATS, BlobSource, CanvasSink, Input } from 'mediabunny';
+import { ALL_FORMATS, CanvasSink, Input } from 'mediabunny';
 import {
   MATCH_GRID_H,
   MATCH_GRID_W,
@@ -9,6 +9,7 @@ import {
 import type { MatchFrameOptions } from 'stellar-core/types/media';
 import { MediaError } from '../errors';
 import { asMediaError, type MediaBlob } from '../probe/probe';
+import { sourceOf } from '../remote/remoteMedia';
 
 /** Frames are decoded this small, then averaged into the grid. */
 const DECODE_W = 160;
@@ -66,7 +67,7 @@ async function openSink(
   file: MediaBlob,
 ): Promise<{ input: Input; sink: CanvasSink; start: number }> {
   const input = new Input({
-    source: new BlobSource(file),
+    source: sourceOf(file),
     formats: ALL_FORMATS,
   });
   const video = await input.getPrimaryVideoTrack();

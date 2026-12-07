@@ -6,12 +6,12 @@ import {
   type FrameRenderer,
 } from '../player/frameRenderer';
 import { createCompositor, type Compositor } from '../render/compositor';
+import { fromWorker, isRemote, type MediaBlob } from '../remote/remoteMedia';
 import type { PlayerRequest, PlayerResponse } from './playerProtocol';
 
 /**
  * The player's worker: owns the canvas (OffscreenCanvas + WebGL2) and the
- * clips' decoders, so decoding never blocks the page (design 05: "decode
- * and preview with WebCodecs in a worker; frames drawn to a canvas").
+ * clips' decoders, so decoding never blocks the page.
  */
 const scope = self as unknown as {
   postMessage(message: PlayerResponse): void;
@@ -23,7 +23,7 @@ let renderer: FrameRenderer | null = null;
 let playback: Playback | null = null;
 /** The edit being shown (its timeline and output size). */
 let lastLoad: Extract<PlayerRequest, { type: 'load' }> | null = null;
-let files: Record<string, Blob> = {};
+let files: Record<string, MediaBlob> = {};
 const sources = new Map<string, Promise<ClipSource>>();
 
 /** One decoder per file, opened on first use; a failed open is tried again next time. */
@@ -84,9 +84,16 @@ scope.onmessage = ({ data: request }) => {
         fail(request.id, new Error('The player has no canvas.'));
         return;
       }
-      // Files no longer in the edit are closed; the others stay open.
+      const next: Record<string, MediaBlob> = {};
+      for (const uri of request.keep) {
+        if (uri in files) next[uri] = files[uri];
+      }
+      for (const [uri, value] of Object.entries(request.files)) {
+        next[uri] = fromWorker(value);
+      }
+      // Files no longer in the edit (or sent again) are closed; the others stay open.
       for (const [uri, source] of sources) {
-        if (!(uri in request.files)) {
+        if (next[uri] !== files[uri]) {
           void source.then(
             s => s.dispose(),
             () => undefined,
@@ -94,7 +101,10 @@ scope.onmessage = ({ data: request }) => {
           sources.delete(uri);
         }
       }
-      files = request.files;
+      for (const [uri, file] of Object.entries(files)) {
+        if (next[uri] !== file && isRemote(file)) file.reader.close?.();
+      }
+      files = next;
       lastLoad = request;
       compositor.resize(request.width, request.height);
       renderer = createFrameRenderer(

@@ -2,7 +2,7 @@ import type { ClipSignals } from '../types/signals';
 import type { TimelineClip } from '../types/timeline';
 
 /**
- * A Short from a long edit (Phase 16 / 17 for YouTube): the highlight
+ * A Short from a long edit: the highlight
  * engine runs again, but only on the footage the long edit kept, so cut
  * pauses and trimmed-off parts never come back. Pure.
  */

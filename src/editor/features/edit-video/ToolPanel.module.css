@@ -1,5 +1,5 @@
-/* Look, Effects and Text inspectors (web designs 09, 10; text per design
- * 05's Title tool): same frame as Speed's (head, scroll, two-button foot). */
+/* Look, Effects and Text inspectors: same frame as Speed's (head, scroll,
+ * two-button foot). */
 .panel {
   display: flex;
   flex-direction: column;
@@ -106,7 +106,7 @@
   color: var(--color-text);
 }
 
-/* Swatches three to a row (design 09). */
+/* Swatches three to a row. */
 .swatches {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

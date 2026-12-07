@@ -1,4 +1,4 @@
-/** Filters (§14b Phase 11): our own LUT looks, see src/looks/filters.ts. */
+/** Filters: our own LUT looks (catalog/looks/filters.ts). */
 
 /** Owner's Look design (2026-11-24): All · Essentials · Warm · Cool · Night · B&W, plus Outdoors. */
 export type FilterCategory =

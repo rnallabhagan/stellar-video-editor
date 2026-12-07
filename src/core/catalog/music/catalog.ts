@@ -17,10 +17,9 @@ import washedUp from './grids/holizna-washed-up.json';
 import orbsInAPhoto from './grids/holizna-orbs-in-a-photo.json';
 
 /**
- * Bundled music (§14b): free tracks, CC0 only so far, full length,
+ * Bundled music: free tracks, CC0 only so far, full length,
  * converted to 128 kbps AAC. Audio lives in
- * android/app/src/main/assets/music/<id>.m4a, beat grids in ./grids
- * (`yarn beats`). Licenses were re-checked on each source page when the
+ * public-assets/music/<id>.m4a, beat grids in ./grids. Licenses were re-checked on each source page when the
  * tracks were downloaded (2026-11-13). Moods come from the source tags.
  */
 

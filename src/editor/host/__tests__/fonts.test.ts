@@ -21,7 +21,9 @@ describe('loadEditorFonts', () => {
     expect(sources).toContain(
       'url("https://cdn.test/stellar/fonts/Archivo-Regular.ttf")',
     );
-    expect([...added].map(f => f.family)).toContain('PatrickHand-Regular');
+    expect([...added].map(f => f.family)).toContain(
+      'Stellar PatrickHand-Regular',
+    );
 
     remove();
     expect(added.size).toBe(0);

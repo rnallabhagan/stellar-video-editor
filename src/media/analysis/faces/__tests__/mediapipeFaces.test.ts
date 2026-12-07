@@ -3,6 +3,7 @@ import {
   DETECTOR_WIDTH_RATIO,
   asDetectorBox,
   createMediaPipeFaceFinder,
+  faceAssetsAt,
   facesOf,
   smileOf,
 } from '../mediapipeFaces';
@@ -74,11 +75,25 @@ describe('MediaPipe results → found faces', () => {
   it('refuses to run on a page (needs the analysis worker)', async () => {
     vi.stubGlobal('document', {});
     try {
-      await expect(createMediaPipeFaceFinder()).rejects.toThrow(
-        'analysis worker',
-      );
+      await expect(
+        createMediaPipeFaceFinder({
+          wasmLoaderPath: 'l.js',
+          wasmBinaryPath: 'l.wasm',
+          modelAssetPath: 'm.task',
+        }),
+      ).rejects.toThrow('analysis worker');
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('finds the face files under the host’s assets URL', () => {
+    expect(faceAssetsAt('https://cdn.test/stellar')).toEqual({
+      wasmLoaderPath:
+        'https://cdn.test/stellar/models/vision_wasm_module_internal.js',
+      wasmBinaryPath:
+        'https://cdn.test/stellar/models/vision_wasm_module_internal.wasm',
+      modelAssetPath: 'https://cdn.test/stellar/models/face_landmarker.task',
+    });
   });
 });

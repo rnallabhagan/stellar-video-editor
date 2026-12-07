@@ -4,8 +4,8 @@ import type { ClipEffect, EffectType, TimelineClip } from '../types/timeline';
  * Effects (owner's Effects design, 2026-11-24): short effects the user puts
  * on a clip at the playhead, a whole number of beats long. Pure helpers;
  * `relayout` (engine/edit) times them on the clip's beats and native draws
- * them on edit time. Placed by the user only (§16 rule 12: automatic
- * effects on the beat would be the add-on's).
+ * them on edit time. Placed by the user only: automatic effects on the
+ * beat carry patent risk, so they would be the add-on's.
  */
 
 /** In the screen's order, with the strength a new one starts at. */

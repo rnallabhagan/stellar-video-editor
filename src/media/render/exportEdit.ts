@@ -13,6 +13,7 @@ import { outputSize } from 'stellar-core/engine/frame';
 import type { Timeline } from 'stellar-core/types/timeline';
 import { videoBitrate, type ExportHeight } from 'stellar-core/utils/exportSize';
 import { MediaError } from '../errors';
+import type { MediaBlob } from '../remote/remoteMedia';
 import {
   openClipSource,
   type ClipSource,
@@ -25,7 +26,7 @@ import { createCompositor } from './compositor';
 import { drawTexts } from './textDraw';
 
 /*
- * The finished video, made in the browser (web design 11): every frame
+ * The finished video, made in the browser: every frame
  * drawn by the player's compositor (looks, effects, the end fade) with the
  * texts on top, encoded H.264 with WebCodecs and muxed to MP4 by
  * mediabunny; the sound mixed from the same audio plan as the player,
@@ -47,7 +48,7 @@ export type WebExportOptions = {
   height: ExportHeight;
   fps: 30 | 60;
   /** The file behind an edit uri (picked videos and bundled music). */
-  resolveFile: (uri: string) => Promise<Blob>;
+  resolveFile: (uri: string) => Promise<MediaBlob>;
   onProgress?: (p: ExportProgress) => void;
   signal?: AbortSignal;
   /**

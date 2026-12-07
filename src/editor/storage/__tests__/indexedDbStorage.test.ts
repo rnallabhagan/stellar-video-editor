@@ -1,104 +1,18 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { makeSignals } from 'stellar-core/engine/__fixtures__/signals';
-import { createEditStore } from 'stellar-core/state/editStore';
-import type { Project } from 'stellar-core/types/project';
 import {
   DB_NAME,
   StorageError,
   createDbConnection,
   openStellarDb,
 } from '../database';
-import {
-  createIndexedDbAnalysisCache,
-  createIndexedDbProjects,
-  createIndexedDbSettings,
-} from '../indexedDbStorage';
-
-const DAY = 24 * 60 * 60 * 1000;
-const NOW = new Date(2026, 10, 27, 15, 0).getTime();
+import { createIndexedDbAnalysisCache } from '../indexedDbStorage';
 
 /** A fresh, empty browser database for each test. */
 function connection(): ReturnType<typeof createDbConnection> {
   const factory = new IDBFactory();
   return createDbConnection(() => openStellarDb(factory));
 }
-
-/** A real project: the auto edit of one synthetic clip. */
-function project(id: string, updatedAt: number): Project {
-  const edit = createEditStore();
-  const signals = makeSignals({ uri: `clip://${id}`, durationSec: 30 });
-  edit.getState().startNew([signals.uri]);
-  edit.getState().setSignals([signals]);
-  const { timeline } = edit.getState();
-  if (!timeline) throw new Error('The engine made no timeline.');
-  return {
-    id,
-    title: `Edit ${id}`,
-    createdAt: updatedAt,
-    updatedAt,
-    sourceUris: [signals.uri],
-    preset: 'action',
-    timeline,
-  };
-}
-
-describe('IndexedDB projects', () => {
-  it('lists the newest first, up to the limit', async () => {
-    const repo = createIndexedDbProjects(connection());
-    for (const [id, age] of [
-      ['a', 3],
-      ['b', 1],
-      ['c', 2],
-    ] as const) {
-      await repo.save(project(id, NOW - age * DAY));
-    }
-    expect((await repo.list()).map(p => p.id)).toEqual(['b', 'c', 'a']);
-    expect((await repo.list(2)).map(p => p.id)).toEqual(['b', 'c']);
-  });
-
-  it('round-trips a project, timeline included', async () => {
-    const repo = createIndexedDbProjects(connection());
-    const saved = project('a', NOW);
-    await repo.save(saved);
-    expect(await repo.get('a')).toEqual(saved);
-    expect(await repo.get('missing')).toBeNull();
-  });
-
-  it('keeps Exported across later saves', async () => {
-    const repo = createIndexedDbProjects(connection());
-    await repo.save(project('a', NOW));
-    await repo.markExported('a', NOW + 1);
-    await repo.save({ ...project('a', NOW + 2), title: 'Renamed' });
-    const back = await repo.get('a');
-    expect(back?.title).toBe('Renamed');
-    expect(back?.exportedAt).toBe(NOW + 1);
-  });
-
-  it('removes a project', async () => {
-    const repo = createIndexedDbProjects(connection());
-    await repo.save(project('a', NOW));
-    await repo.remove('a');
-    expect(await repo.list()).toEqual([]);
-  });
-
-  it('upgrades an old v1 timeline on read', async () => {
-    const conn = connection();
-    const repo = createIndexedDbProjects(conn);
-    const v1 = project('old', NOW);
-    // Write an old-shape record directly, as an older build would have.
-    const db = await conn.get();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction('projects', 'readwrite');
-      tx.objectStore('projects').put({
-        ...v1,
-        timeline: { ...v1.timeline, version: 1 },
-      });
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    expect((await repo.get('old'))?.timeline.version).toBe(2);
-  });
-});
 
 describe('IndexedDB analysis cache', () => {
   it('stores signals by key and remembers names', async () => {
@@ -113,14 +27,16 @@ describe('IndexedDB analysis cache', () => {
     expect(await cache.lastDisplayName('clip://1')).toBe('beach-2.mp4');
     expect(await cache.lastDisplayName('clip://other')).toBeNull();
   });
-});
 
-describe('IndexedDB settings', () => {
-  it('stores strings by key', async () => {
-    const settings = createIndexedDbSettings(connection());
-    expect(await settings.get('themeMode')).toBeNull();
-    await settings.set('themeMode', 'light');
-    expect(await settings.get('themeMode')).toBe('light');
+  it('keeps at most the newest entries', async () => {
+    let clock = 1;
+    const cache = createIndexedDbAnalysisCache(connection(), () => clock++, 2);
+    for (const key of ['a', 'b', 'c']) {
+      await cache.save(key, makeSignals({ uri: `clip://${key}` }), null);
+    }
+    expect(await cache.get('a')).toBeNull();
+    expect(await cache.get('b')).not.toBeNull();
+    expect(await cache.get('c')).not.toBeNull();
   });
 });
 

@@ -2,12 +2,11 @@ import type { Project } from '../types/project';
 import type { ClipSignals } from '../types/signals';
 
 /**
- * Storage ports (docs/ARCHITECTURE.md §2). Adapters: SQLite on the phone
- * (apps/mobile/src/storage), IndexedDB on the web (apps/web/src/storage).
- * Records keep the same shape on every platform (CLAUDE.md §7).
+ * Storage ports. Adapters: SQLite on the phone, IndexedDB on the web.
+ * Records keep the same shape on every platform.
  */
 
-/** Saved edits for Home's Recent edits and for reopening (CLAUDE.md §7). */
+/** Saved edits for Home's Recent edits and for reopening. */
 export interface ProjectRepository {
   /** Most recently changed first. */
   list(limit?: number): Promise<Project[]>;
@@ -23,7 +22,7 @@ export interface ProjectRepository {
   remove(id: string): Promise<void>;
 }
 
-/** Analysed signals per clip, keyed by `analysisKey` (CLAUDE.md §4 rule 2). */
+/** Analysed signals per clip, keyed by `analysisKey`. */
 export interface AnalysisCache {
   /** Cached signals for the key, or null if this clip hasn't been analysed. */
   get(key: string): Promise<ClipSignals | null>;

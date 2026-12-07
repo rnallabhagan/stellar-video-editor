@@ -9,7 +9,7 @@ function groups(n: number, bars: number): [number, number][] {
 
 /**
  * Shrinks a clip's window scores to at most [maxBars] bars for the
- * "Moment score" card (§3.2), keeping each group's best score so peaks
+ * "Moment score" card, keeping each group's best score so peaks
  * never disappear.
  */
 export function poolScores(
@@ -38,7 +38,7 @@ export type BarRun = { picked: boolean; from: number; to: number };
 
 /**
  * Splits bars into runs of picked / not picked, so each picked run can be
- * boxed as one moment (§3.2 Analyzing).
+ * boxed as one moment (Analyzing screen).
  */
 export function pickedRuns(flags: readonly boolean[]): BarRun[] {
   const runs: BarRun[] = [];

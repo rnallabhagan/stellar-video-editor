@@ -11,7 +11,7 @@ const t = strings.edit.parts;
 export const PART_FRAMES = 12;
 
 /**
- * One video (web design 08, `HighlightStrip`): its name, length and how
+ * One video: its name, length and how
  * many parts are kept, then its whole length as a filmstrip with a box per
  * part — rose with its number in the edit, green edge when you changed
  * it, dashed white when found but left out, a white ring when selected.

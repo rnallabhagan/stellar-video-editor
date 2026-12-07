@@ -1,4 +1,4 @@
-/* Inspector 344 wide (design 05); an 8 px rhythm, one type scale. */
+/* Inspector 344 wide; an 8 px rhythm, one type scale. */
 .panel {
   container: settings / inline-size;
   display: flex;
@@ -45,7 +45,7 @@
   box-shadow: var(--focus-ring);
 }
 
-@media (max-width: 719px) {
+@container (max-width: 719px) {
   .close {
     display: inline-grid;
   }
@@ -235,7 +235,7 @@
   line-height: 1.35;
 }
 
-/* Whole edit tools (design 05): Filters and Text for the whole edit. */
+/* Whole edit tools: Filters and Text for the whole edit. */
 .tools {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

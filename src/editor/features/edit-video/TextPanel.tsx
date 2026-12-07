@@ -6,7 +6,6 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  fontFamilyOf,
   getTextStyle,
   LAYOUT_TEXT_STYLES,
   TEXT_COLORS,
@@ -14,6 +13,7 @@ import {
   type TextLayoutKind,
   type TextStyle,
 } from 'stellar-core/catalog/text/styles';
+import { editorFontFamilyOf } from 'stellar-media-web';
 import {
   MAX_TEXT_CHARS,
   textAlignOf,
@@ -65,7 +65,7 @@ function StyleSample({ style }: { style: TextStyle }): ReactElement {
   ) : (
     <span
       className={styles.styleSample}
-      style={{ fontFamily: `"${fontFamilyOf(style)}"` }}
+      style={{ fontFamily: `"${editorFontFamilyOf(style)}"` }}
       aria-hidden="true"
     >
       {t.sample}
@@ -74,7 +74,7 @@ function StyleSample({ style }: { style: TextStyle }): ReactElement {
 }
 
 /**
- * Text (web design 05's Title tool, the phone's Text panel): add text in
+ * Text (the Title tool; the phone's Text panel): add text in
  * one of the six styles at the playhead, then its words, style, colour,
  * size, alignment and when it shows. The viewer draws it live; Done keeps
  * every change as one Undo step, Cancel drops them.

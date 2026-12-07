@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, ReactElement, ReactNode } from 'react';
 import styles from './Button.module.css';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  /** primary = the one garnet button on a screen (web design doc). */
+  /** primary = the one garnet button on a screen. */
   variant?: 'primary' | 'secondary';
   children: ReactNode;
 }

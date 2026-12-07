@@ -1,4 +1,4 @@
-/* Top bar 64 (design 05): logo · name + settings chip · Undo / Redo. */
+/* Top bar 64: logo · name + settings chip · Undo / Redo. */
 .bar {
   grid-area: top;
   display: grid;
@@ -10,31 +10,10 @@
   border-bottom: 1px solid var(--color-border);
 }
 
-.brand {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-xs) var(--space-sm);
-  margin-left: calc(-1 * var(--space-sm));
-  border-radius: var(--radius-block);
-}
-
-.brand:focus-visible,
 .chip:focus-visible,
 .round:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
-}
-
-.sparkle {
-  color: var(--color-accent-fg);
-}
-
-.wordmark {
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: var(--tracking-heading);
 }
 
 .middle {
@@ -145,7 +124,7 @@
   background: var(--color-border-strong);
 }
 
-/* The one garnet button (design 05: Export, top right). */
+/* The one garnet button (Export, top right). */
 .export {
   display: inline-flex;
   align-items: center;
@@ -175,15 +154,15 @@
   font: 500 12px var(--font-mono);
 }
 
-/* Below 1180 the menus hide (design 05 tablet): their actions have keys. */
-@media (max-width: 1179px) {
+/* Below 1180 the menus hide (tablet): their actions have keys. */
+@container (max-width: 1179px) {
   .menus {
     display: none;
   }
 }
 
-/* Narrow (design 05): logo and Export only. */
-@media (max-width: 719px) {
+/* Narrow: logo and Export only. */
+@container (max-width: 719px) {
   .bar {
     grid-template-columns: 1fr auto;
     padding: 0 var(--space-lg);

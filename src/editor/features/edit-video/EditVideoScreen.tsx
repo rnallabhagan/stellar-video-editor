@@ -7,13 +7,13 @@ import {
   type CSSProperties,
   type ReactElement,
 } from 'react';
+import { useKeyTarget } from '../../app/frame';
 import {
-  Link,
-  useLocation,
-  useMatch,
-  useNavigate,
-  useParams,
-} from '../../temporary/router';
+  editIdOf,
+  useExportRequests,
+  useView,
+  useViewActions,
+} from '../../app/view';
 import { getTrack } from 'stellar-core/catalog/music/tracks';
 import {
   beatSecOf,
@@ -114,17 +114,14 @@ import page from '../../ui/page.module.css';
 import { useToast } from '../../ui/Toast';
 import { TopBar } from '../../ui/TopBar';
 import { clipTitle } from '../making-video/makingRows';
-import { AccessBanner } from './AccessBanner';
-import { relinkByName } from 'stellar-core/editing/findMoved';
-import { useAddVideos } from '../../temporary/useAddVideos';
+import { useAddVideos } from '../../host/useAddVideos';
 import { ClipBin, type BinSource } from './ClipBin';
 import { ClipPanel, type ClipPanelInfo, type ClipTab } from './ClipPanel';
 import { EffectsPanel } from './EffectsPanel';
 import { ExportDialog } from './ExportDialog';
 import { LookPanel } from './LookPanel';
 import { TextPanel } from './TextPanel';
-import { PrivacyDialog, ShortcutsDialog } from './EditorDialogs';
-import type { BarMenu } from './MenuBar';
+import { ShortcutsDialog } from './EditorDialogs';
 import { EditorTopBar } from './EditorTopBar';
 import styles from './EditVideoScreen.module.css';
 import {
@@ -169,12 +166,7 @@ import {
   type TimelineControls,
 } from './Timeline';
 import { useEditPlayer } from './useEditPlayer';
-import {
-  retryStills,
-  useFileNames,
-  useStills,
-  useWaveform,
-} from './useEditMedia';
+import { useFileNames, useStills, useWaveform } from './useEditMedia';
 import { UNSAVED_ID, useOpenEdit } from './useOpenEdit';
 import { useSettled } from './useSettled';
 import { Viewer } from './Viewer';
@@ -200,12 +192,11 @@ const CUT_STILL_SEC = 1.4;
 /** Match cut: clip A's last frame; clip B searched this far each way (as on the phone). */
 const LAST_FRAME_SEC = 1 / 30;
 const MATCH_SEARCH_SEC = 1.5;
-/** Speed's curve panel is at least this tall (design 06: 360 by default). */
+/** Speed's curve panel is at least this tall (360 by default). */
 const SPEED_PANEL_MIN = 360;
 /** Keys that change the edit (they work before the player is ready). */
 const EDITING: ReadonlySet<EditorAction> = new Set([
   'shortcuts',
-  'newEdit',
   'zoomIn',
   'zoomOut',
   'fit',
@@ -265,17 +256,19 @@ function savedHeight(): number {
 }
 
 /**
- * Edit video (web design 05): the one editing screen. Opens with the
+ * Edit video: the one editing screen. Opens with the
  * video playing and Export a click away (Export comes with its step); the
  * phone's bottom bar becomes the inspector on the right, the timeline gets
  * the full width under a resize handle, and every action has a key.
  */
 export function EditVideoScreen(): ReactElement {
-  const { id } = useParams();
-  const navigate = useNavigate();
+  const view = useView();
+  const id = editIdOf(view);
+  const { go, back, close, requestClose } = useViewActions();
+  const keyTarget = useKeyTarget();
   const services = useServices();
   const addOn = useAddOn();
-  const { edit, history, commands, projectService, mediaLibrary } = services;
+  const { edit, history, commands, projectService } = services;
   const clipCommands = services.clips;
   const { adder } = services;
   const open = useOpenEdit(id);
@@ -295,7 +288,7 @@ export function EditVideoScreen(): ReactElement {
   const redoStep = useStore(history, nextRedo);
   const stepText = (step: HistoryLabel | null): string | null =>
     step ? t.steps[step.action]?.(step.clip) ?? null : null;
-  const [dialog, setDialog] = useState<'keys' | 'privacy' | null>(null);
+  const [dialog, setDialog] = useState<'keys' | null>(null);
   const [binShown, setBinShown] = useState(savedBinShown);
   const timelineControls = useRef<TimelineControls | null>(null);
   const viewerElement = useRef<HTMLElement>(null);
@@ -320,10 +313,10 @@ export function EditVideoScreen(): ReactElement {
     best: Span | null;
     answer: BestAnswer | null;
   } | null>(null);
-  // Speed (design 06, /edit/:id/speed): a draft for one clip; the point
+  // Speed (/edit/:id/speed): a draft for one clip; the point
   // selected on its curve is kept apart (selecting changes nothing).
   const [speed, setSpeed] = useState<SpeedDraft | null>(null);
-  // Filters / Effects / Text (designs 09, 10, 05's Title): a draft of the
+  // Filters / Effects / Text: a draft of the
   // clips or texts the viewer plays until Done (one Undo step).
   const [tool, setTool] = useState<ToolDraft | null>(null);
   const [swatches, setSwatches] = useState<{
@@ -332,7 +325,7 @@ export function EditVideoScreen(): ReactElement {
   }>({ key: '', stills: {} });
   const [exporting, setExporting] = useState(false);
   const [speedPoint, setSpeedPoint] = useState(0);
-  // Transition (design 07): the cut after this clip is open in the
+  // Transition: the cut after this clip is open in the
   // inspector; its preview loop plays with Space.
   const [cutId, setCutId] = useState<string | null>(null);
   const [cutPlaying, setCutPlaying] = useState(false);
@@ -346,8 +339,7 @@ export function EditVideoScreen(): ReactElement {
   const [trimHead, setTrimHead] = useState<number | null>(null);
   const trimResume = useRef(false);
   const [matching, setMatching] = useState(false);
-  const location = useLocation();
-  const speedRoute = useMatch('/edit/:id/speed') !== null;
+  const speedRoute = view.name === 'speed';
   /** The picked clip, by id (it stays picked through Undo and moves). */
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /** The texts as a lane drag began (each step starts from them). */
@@ -405,17 +397,23 @@ export function EditVideoScreen(): ReactElement {
   }, [timeline, speedClips, tool]);
   // /speed with nothing to show (reloaded, or the clip went): the editor.
   useEffect(() => {
-    if (speedRoute && ready && !speedOpen) {
-      void navigate(`/edit/${id}`, { replace: true });
+    if (speedRoute && ready && !speedOpen && id) {
+      go({ name: 'edit', id }, { replace: true });
     }
-  }, [speedRoute, ready, speedOpen, id, navigate]);
+  }, [speedRoute, ready, speedOpen, id, go]);
 
   // An unsaved edit gets its address once it is saved.
   useEffect(() => {
-    if (id === UNSAVED_ID && projectId) {
-      void navigate(`/edit/${projectId}`, { replace: true });
+    if (
+      id === UNSAVED_ID &&
+      projectId &&
+      (view.name === 'edit' ||
+        view.name === 'speed' ||
+        view.name === 'bestParts')
+    ) {
+      go({ ...view, id: projectId }, { replace: true });
     }
-  }, [id, projectId, navigate]);
+  }, [id, projectId, view, go]);
 
   // The player follows the edit, a moment after changes stop. Videos
   // waiting for access hold it back (it would fail to read them).
@@ -741,7 +739,7 @@ export function EditVideoScreen(): ReactElement {
     setTrimClips(added.clips, added.clips[added.index].id);
   };
 
-  // Speed (design 06): a draft until Apply speed (one Undo step); Cancel,
+  // Speed: a draft until Apply speed (one Undo step); Cancel,
   // Esc or Back leaves it. Presets and the snap switch are the add-on's.
   const speedPlugin = addOn?.speed ?? null;
   const beatSec = onBeat ? beatSecOf(grid) : null;
@@ -757,15 +755,10 @@ export function EditVideoScreen(): ReactElement {
     setSpeed(draft);
     setSpeedPoint(firstPoint(draft.points));
     player.seek(cuts[at]);
-    if (!speedRoute) {
-      void navigate(`/edit/${id}/speed`, { state: { tool: 'speed' } });
-    }
+    if (!speedRoute && id) go({ name: 'speed', id });
   };
   const closeSpeed = (): void => {
-    if (!speedRoute) return;
-    const state = location.state as { tool?: string } | null;
-    if (state?.tool === 'speed') void navigate(-1);
-    else void navigate(`/edit/${id}`, { replace: true });
+    if (speedRoute) back();
   };
   const applySpeed = (): void => {
     if (!speed || speedIndex < 0) return;
@@ -788,7 +781,7 @@ export function EditVideoScreen(): ReactElement {
     changeSpeed({ points: r.points, preset: CUSTOM });
     setSpeedPoint(r.selected);
   };
-  /** Speed's keys (design 06): ↑ ↓ speed, ← → point, ⌫ removes. */
+  /** Speed's keys: ↑ ↓ speed, ← → point, ⌫ removes. */
   const speedKey = (event: KeyboardEvent): boolean => {
     if (!speedOpen || !speed) return false;
     if (event.metaKey || event.ctrlKey || event.altKey) return false;
@@ -820,7 +813,7 @@ export function EditVideoScreen(): ReactElement {
     return true;
   };
 
-  // Transition (design 07; owner 2026-12-02: a tab of the clip's panel):
+  // Transition (owner 2026-12-02: a tab of the clip's panel):
   // a cut dot, the toolbar's Transition or the tab opens the cut after the
   // clip (before it, for the last clip) as a draft of the clips, like
   // Effects; Done keeps it as one Undo step. Centre on the beat is the
@@ -953,7 +946,7 @@ export function EditVideoScreen(): ReactElement {
     });
     return { ...stillFrames, framingA: framing(cutA), framingB: framing(cutB) };
   }, [stillFrames, cutA, cutB]);
-  /** A cut's keys (design 07): ↑ ↓ the previous / next cut, Space plays. */
+  /** A cut's keys: ↑ ↓ the previous / next cut, Space plays. */
   const cutKey = (event: KeyboardEvent): boolean => {
     if (cutIndex === null) return false;
     if (event.metaKey || event.ctrlKey || event.altKey) return false;
@@ -970,16 +963,13 @@ export function EditVideoScreen(): ReactElement {
     return true;
   };
 
-  // Best parts (design 08): its own page, the picked clip selected there.
+  // Best parts: its own page, the picked clip selected there.
   const openBestParts = (index: number | null): void => {
     const clip = index === null ? null : clips[index];
-    void navigate(`/edit/${id}/best-parts`, {
-      state: clip ? { clipId: clip.id } : null,
-    });
+    if (id) go({ name: 'bestParts', id, clipId: clip?.id ?? null });
   };
 
-  // Add clips (design 05): +, ⌘O, File → Add clips, or drop videos.
-  const [dragFiles, setDragFiles] = useState(false);
+  // Add clips: +, ⌘O. The host hands the videos over (onRequestFiles).
   const addUris = (uris: string[]): void => {
     if (uris.length === 0) return;
     // The same file picked again has the same uri (mediaLibrary).
@@ -1004,17 +994,6 @@ export function EditVideoScreen(): ReactElement {
     );
   };
   const addVideos = useAddVideos(videos => addUris(videos.map(v => v.uri)));
-  // Find files… (state 9): moved videos picked again take their place.
-  const findFiles = useAddVideos(picked => {
-    void relinkByName({
-      edit,
-      history,
-      analysis: services.analysis,
-      media: services.media,
-      picked,
-      nameOf: uri => mediaLibrary.nameOf(uri),
-    }).then(n => showToast(t.access.found(n)));
-  }, 'find-files-input');
   const addPart = (uri: string, at: number): void => {
     const placed = adder.addPartAt(uri, at);
     if (placed === null) showToast(t.adding.noPart);
@@ -1080,7 +1059,7 @@ export function EditVideoScreen(): ReactElement {
     }
   };
 
-  // Keys (design 05 keyboard map), never while typing or inside a control
+  // Keys, never while typing or inside a control
   // that uses the key itself.
   const actions: Record<EditorAction, () => void> = {
     playPause: () => (trim ? toggleTrim() : player.toggle()),
@@ -1130,14 +1109,13 @@ export function EditVideoScreen(): ReactElement {
     // Trim, Find best part, Add clips and Export open with their steps.
     trim: () => openTrim(selected, false),
     bestPart: () => (trim ? findBest() : openTrim(selected, true)),
-    addClips: () => addVideos.open(),
+    addClips: () => addVideos.open?.(),
     export: () => {
       if (exportable()) {
         player.pause();
         setExporting(true);
       }
     },
-    newEdit: () => void navigate('/new'),
     zoomIn: () => timelineControls.current?.zoomIn(),
     zoomOut: () => timelineControls.current?.zoomOut(),
     fit: () => timelineControls.current?.fit(),
@@ -1157,168 +1135,6 @@ export function EditVideoScreen(): ReactElement {
       return !shown;
     });
   };
-  const sk = (action: EditorAction): string =>
-    shortcutLabel(shortcutOf(action));
-  const menus: BarMenu[] = [
-    {
-      id: 'file',
-      label: t.menus.file,
-      items: [
-        {
-          id: 'new',
-          label: t.menus.newEdit,
-          icon: 'plus',
-          shortcut: sk('newEdit'),
-          onSelect: actions.newEdit,
-        },
-        {
-          id: 'add',
-          label: t.menus.addClips,
-          icon: 'film2',
-          shortcut: sk('addClips'),
-          onSelect: actions.addClips,
-        },
-        {
-          id: 'export',
-          label: t.menus.export,
-          icon: 'save',
-          shortcut: sk('export'),
-          separated: true,
-          disabled: true,
-          onSelect: actions.export,
-        },
-        {
-          id: 'home',
-          label: t.menus.backHome,
-          icon: 'back',
-          separated: true,
-          onSelect: () => void navigate('/'),
-        },
-      ],
-    },
-    {
-      id: 'edit',
-      label: t.menus.edit,
-      items: [
-        {
-          id: 'undo',
-          label: t.menus.undo(stepText(undoStep)),
-          icon: 'undo',
-          shortcut: sk('undo'),
-          disabled: !canUndo,
-          onSelect: actions.undo,
-        },
-        {
-          id: 'redo',
-          label: t.menus.redo(stepText(redoStep)),
-          icon: 'redo',
-          shortcut: sk('redo'),
-          disabled: !canRedo,
-          onSelect: actions.redo,
-        },
-        {
-          id: 'split',
-          label: t.menus.splitAtPlayhead,
-          icon: 'split',
-          shortcut: sk('split'),
-          separated: true,
-          onSelect: split,
-        },
-        {
-          id: 'trim',
-          label: t.menus.trim,
-          icon: 'trim',
-          shortcut: sk('trim'),
-          onSelect: actions.trim,
-        },
-        {
-          id: 'parts',
-          label: t.parts.menu,
-          icon: 'swap',
-          onSelect: () => openBestParts(selected),
-        },
-        {
-          id: 'duplicate',
-          label: t.menus.duplicate,
-          icon: 'copy',
-          shortcut: sk('duplicate'),
-          disabled: selected === null,
-          onSelect: actions.duplicate,
-        },
-        {
-          id: 'delete',
-          label: t.menus.deleteClip,
-          icon: 'trash',
-          shortcut: sk('delete'),
-          separated: true,
-          danger: true,
-          disabled: selected === null,
-          onSelect: actions.delete,
-        },
-      ],
-    },
-    {
-      id: 'view',
-      label: t.menus.view,
-      items: [
-        {
-          id: 'in',
-          label: t.menus.zoomIn,
-          icon: 'plus',
-          shortcut: sk('zoomIn'),
-          onSelect: actions.zoomIn,
-        },
-        {
-          id: 'out',
-          label: t.menus.zoomOut,
-          icon: 'minus',
-          shortcut: sk('zoomOut'),
-          onSelect: actions.zoomOut,
-        },
-        {
-          id: 'fit',
-          label: t.menus.fit,
-          icon: 'fullscreen',
-          shortcut: sk('fit'),
-          onSelect: actions.fit,
-        },
-        {
-          id: 'full',
-          label: t.menus.fullscreen,
-          icon: 'fullscreen',
-          shortcut: sk('fullscreen'),
-          separated: true,
-          onSelect: actions.fullscreen,
-        },
-        {
-          id: 'bin',
-          label: t.menus.showClips,
-          icon: 'film',
-          checked: binShown,
-          onSelect: toggleBin,
-        },
-      ],
-    },
-    {
-      id: 'help',
-      label: t.menus.help,
-      items: [
-        {
-          id: 'keys',
-          label: t.menus.shortcuts,
-          icon: 'more',
-          shortcut: sk('shortcuts'),
-          onSelect: actions.shortcuts,
-        },
-        {
-          id: 'privacy',
-          label: t.menus.privacy,
-          icon: 'lock',
-          onSelect: () => setDialog('privacy'),
-        },
-      ],
-    },
-  ];
   // Kept current as each change shows (layout effect), so a key pressed
   // right after it acts on what is on screen.
   const actionsRef = useRef(actions);
@@ -1329,6 +1145,11 @@ export function EditVideoScreen(): ReactElement {
     speedKeyRef.current = speedKey;
     cutKeyRef.current = cutKey;
   });
+  // The host's export(): Export opens as if the user pressed it.
+  const exportRequests = useExportRequests();
+  useEffect(() => {
+    if (exportRequests > 0) actionsRef.current.export();
+  }, [exportRequests]);
   const canPlay = player.status === 'ready';
   const canPlayRef = useRef(canPlay);
   useLayoutEffect(() => {
@@ -1347,9 +1168,12 @@ export function EditVideoScreen(): ReactElement {
       if (event.repeat && (editing || action === 'playPause')) return;
       actionsRef.current[action]();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+    const listen = (event: Event): void => {
+      if (event instanceof KeyboardEvent) onKey(event);
+    };
+    keyTarget.addEventListener('keydown', listen);
+    return () => keyTarget.removeEventListener('keydown', listen);
+  }, [keyTarget]);
 
   const changeHeight = (height: number): void => {
     setTimelineHeight(height);
@@ -1361,7 +1185,12 @@ export function EditVideoScreen(): ReactElement {
   };
   const maxTimeline = Math.max(
     TIMELINE_MIN,
-    window.innerHeight - 64 - VIEWER_MIN,
+    // The editor's height, not the window's: the host may show it in part of a page.
+    (keyTarget instanceof HTMLElement
+      ? keyTarget.clientHeight
+      : window.innerHeight) -
+      64 -
+      VIEWER_MIN,
   );
 
   // ── Filters, Effects, Text ──────────────────────────────────────────
@@ -1465,7 +1294,7 @@ export function EditVideoScreen(): ReactElement {
       );
     setTool(null);
   };
-  // Swatches: the clip's middle frame through each filter (design 09).
+  // Swatches: the clip's middle frame through each filter.
   const swatchClip = tool?.kind === 'look' ? toolClip : null;
   const swatchUri = swatchClip?.uri;
   const swatchSec = swatchClip ? (swatchClip.inSec + swatchClip.outSec) / 2 : 0;
@@ -1512,30 +1341,24 @@ export function EditVideoScreen(): ReactElement {
     setTrimPlaying(p => !p);
   };
 
-  const allowAccess = async (): Promise<number> => {
-    const granted = await mediaLibrary.requestAccess(missing);
-    if (granted.length > 0) {
-      await open.reopen();
-      openedWith.current = edit.getState().timeline;
-      retryStills();
-    }
-    return edit.getState().missing.length;
-  };
-
   if (open.status === 'notFound' || open.status === 'failed') {
     const lost = open.status === 'notFound';
     return (
       <>
-        <TopBar />
+        <TopBar onClose={() => close({ reason: 'user' })} />
         <div className={page.page}>
           <h1 className={page.title}>{lost ? t.notFound : t.openFailed}</h1>
           <p className={page.body}>
             {lost ? t.notFoundBody : t.openFailedBody}
           </p>
-          <Link to="/" className={page.link}>
-            {t.backHome}
-            <Icon name="arrow" size={18} />
-          </Link>
+          <button
+            type="button"
+            className={page.link}
+            onClick={() => close({ reason: 'user' })}
+          >
+            {strings.closeEditor}
+            <Icon name="close" size={18} />
+          </button>
         </div>
       </>
     );
@@ -1778,27 +1601,6 @@ export function EditVideoScreen(): ReactElement {
       }
       data-bin={binShown ? undefined : 'hidden'}
       data-settings={narrowSettings ? 'open' : undefined}
-      data-drag={dragFiles ? 'files' : undefined}
-      onDragOver={event => {
-        if (!ready || !Array.from(event.dataTransfer.types).includes('Files')) {
-          return;
-        }
-        event.preventDefault();
-        event.dataTransfer.dropEffect = 'copy';
-        setDragFiles(true);
-      }}
-      onDragLeave={event => {
-        if (event.currentTarget === event.target) setDragFiles(false);
-      }}
-      // The clips panel's drop area keeps its drop to itself
-      // (stopPropagation), which left this cover over the picture.
-      onDropCapture={() => setDragFiles(false)}
-      onDrop={event => {
-        setDragFiles(false);
-        if (!Array.from(event.dataTransfer.types).includes('Files')) return;
-        event.preventDefault();
-        addVideos.takeDrop(event.dataTransfer);
-      }}
       data-state={
         opening ? 'loading' : missing.length > 0 ? 'missing' : undefined
       }
@@ -1818,21 +1620,15 @@ export function EditVideoScreen(): ReactElement {
         onRedo={actions.redo}
         undoLabel={t.menus.undo(stepText(undoStep))}
         redoLabel={t.menus.redo(stepText(redoStep))}
-        menus={menus}
+        onClose={requestClose}
         canExport={exportable()}
         exportNote={pending.length > 0 ? t.exportPending : undefined}
         exportHidden={trim !== null || speedOpen || tool !== null}
         onExport={actions.export}
       />
       {binShown ? (
-        <ClipBin
-          sources={binSources}
-          onAdd={addVideos.open}
-          onDropFiles={addVideos.takeDrop}
-        />
+        <ClipBin sources={binSources} onAdd={addVideos.open ?? undefined} />
       ) : null}
-      {addVideos.input}
-      {findFiles.input}
       <Viewer
         host={host}
         aspect={aspect}
@@ -1917,15 +1713,6 @@ export function EditVideoScreen(): ReactElement {
                 toggle: toggleTrim,
               }
             : undefined
-        }
-        banner={
-          ready && missing.length > 0 ? (
-            <AccessBanner
-              missing={missing.length}
-              onAllow={allowAccess}
-              onFind={findFiles.open}
-            />
-          ) : null
         }
       />
       <aside
@@ -2302,7 +2089,7 @@ export function EditVideoScreen(): ReactElement {
           onMuteMusic={m => commands.muteMusic(m)}
           onPickMusic={() => setMusicUi({ kind: 'picker' })}
           onMusicMenu={at => setMusicUi({ kind: 'menu', at })}
-          onAddClips={addVideos.open}
+          onAddClips={addVideos.open ?? undefined}
           addClipsKey={shortcutLabel(shortcutOf('addClips'))}
           onTransition={() => {
             // The cut nearest the playhead.
@@ -2506,11 +2293,6 @@ export function EditVideoScreen(): ReactElement {
         settingsOpen={narrowSettings}
         onSettings={() => setNarrowSettings(o => !o)}
       />
-      {dragFiles ? (
-        <div className={styles.dropAll} aria-hidden="true">
-          <p>{t.adding.dropAnywhere}</p>
-        </div>
-      ) : null}
       {menu && clips[menu.index] ? (
         <Menu
           label={t.clip.menu(menu.index + 1, nameOf(clips[menu.index].uri))}
@@ -2611,8 +2393,6 @@ export function EditVideoScreen(): ReactElement {
       ) : null}
       {dialog === 'keys' ? (
         <ShortcutsDialog onClose={() => setDialog(null)} />
-      ) : dialog === 'privacy' ? (
-        <PrivacyDialog onClose={() => setDialog(null)} />
       ) : null}
       {exporting && timeline ? (
         <ExportDialog
@@ -2626,6 +2406,7 @@ export function EditVideoScreen(): ReactElement {
               : exportFps
           }
           onClose={() => setExporting(false)}
+          onDone={() => close({ reason: 'exported' })}
         />
       ) : null}
       {toast}

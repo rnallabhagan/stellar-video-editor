@@ -1,5 +1,5 @@
 /**
- * Version of the browser's signal extraction (spec §4 rule 2, §16 rule 7).
+ * Version of the browser's signal extraction.
  * Part of the analysis cache key: bump it whenever extraction changes, so
  * clips are analysed again.
  *

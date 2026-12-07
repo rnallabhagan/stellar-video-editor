@@ -1,5 +1,4 @@
 import type { ReactElement } from 'react';
-import { Link } from '../../temporary/router';
 import type { Aspect } from 'stellar-core/types/timeline';
 import { strings } from '../../i18n/en';
 import { shortcutLabel } from '../../platform/shortcuts';
@@ -7,14 +6,12 @@ import { Icon } from '../../ui/Icon';
 import { AspectIcon } from './AspectIcon';
 import { shortcutOf } from './editorKeys';
 import styles from './EditorTopBar.module.css';
-import { MenuBar, type BarMenu } from './MenuBar';
 
 const t = strings.edit;
 
 /**
- * Edit video's top bar (design 05): logo (Home), the edit's name with the
- * settings chip, Undo / Redo, Export with its key; File · Edit · View ·
- * Help next to the logo.
+ * Edit video's top bar: Close, the edit's name with the settings chip,
+ * Undo / Redo, Export with its key.
  */
 export function EditorTopBar({
   title,
@@ -26,7 +23,7 @@ export function EditorTopBar({
   canRedo,
   onUndo,
   onRedo,
-  menus,
+  onClose,
   canExport,
   onExport,
   undoLabel,
@@ -44,7 +41,8 @@ export function EditorTopBar({
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
-  menus: readonly BarMenu[];
+  /** Leaves the editor (the host decides what happens next). */
+  onClose: () => void;
   canExport: boolean;
   onExport: () => void;
   /** "Undo trim clip 3" (the buttons' names say what they'd do). */
@@ -60,11 +58,15 @@ export function EditorTopBar({
   return (
     <header className={styles.bar}>
       <div className={styles.start}>
-        <Link to="/" className={styles.brand} aria-label={strings.topBar.home}>
-          <Icon name="sparkle" className={styles.sparkle} />
-          <span className={styles.wordmark}>{strings.wordmark}</span>
-        </Link>
-        <MenuBar label={t.menus.bar} menus={menus} />
+        <button
+          type="button"
+          className={styles.round}
+          aria-label={strings.closeEditor}
+          title={strings.closeEditor}
+          onClick={onClose}
+        >
+          <Icon name="close" />
+        </button>
       </div>
       <div className={styles.middle}>
         <h1 className={styles.title}>{title}</h1>

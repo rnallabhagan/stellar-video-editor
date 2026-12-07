@@ -1,4 +1,4 @@
-/* Export (web design 11): a dialog over the editor. */
+/* Export: a dialog over the editor. */
 .rows {
   display: grid;
   margin-top: var(--space-xl);

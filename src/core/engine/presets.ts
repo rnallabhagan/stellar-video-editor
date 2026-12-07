@@ -1,7 +1,7 @@
 import type { Preset } from '../types/engine';
 import type { PresetId } from '../types/timeline';
 
-/** Style presets (CLAUDE.md §9.4). Weights sum to 1. */
+/** Style presets. Weights sum to 1. */
 export const PRESETS: Readonly<Record<PresetId, Preset>> = {
   action: {
     weights: { audio: 0.35, motion: 0.35, faces: 0.1, quality: 0.2 },

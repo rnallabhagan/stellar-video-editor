@@ -1,6 +1,6 @@
 import type { ClipSignals } from '../types/signals';
 
-/** Audio window the scoring rules were tuned on (§9.1), seconds. */
+/** Audio window the scoring rules were tuned on, seconds. */
 export const SCORING_AUDIO_WINDOW_SEC = 0.5;
 
 /**

@@ -1,4 +1,4 @@
-import { useState, type DragEvent, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { strings } from '../../i18n/en';
 import { shortcutLabel } from '../../platform/shortcuts';
 import { Icon } from '../../ui/Icon';
@@ -25,38 +25,36 @@ export type BinSource = {
 };
 
 /**
- * Clips (design 05 `ClipBin`, 248 wide): every video picked for this edit
+ * Clips (248 wide): every video picked for this edit
  * with its length and how many parts the edit uses. + adds videos (⌘O);
  * drop videos on the card; drag a video onto the timeline to add a part.
  */
 export function ClipBin({
   sources,
   onAdd,
-  onDropFiles,
 }: {
   sources: readonly BinSource[];
-  onAdd: () => void;
-  onDropFiles: (data: DataTransfer) => void;
+  /** Add clips; left out when the host can't hand over more videos. */
+  onAdd?: () => void;
 }): ReactElement {
-  const [over, setOver] = useState(false);
-  const hasFiles = (e: DragEvent): boolean =>
-    Array.from(e.dataTransfer.types).includes('Files');
   return (
     <section className={styles.bin} aria-labelledby="bin-title">
       <header className={styles.head}>
         <h2 id="bin-title" className={styles.title}>
           {t.title}
         </h2>
-        <button
-          type="button"
-          className={styles.add}
-          aria-label={a.button}
-          aria-keyshortcuts={shortcutOf('addClips')}
-          title={`${a.button} (${shortcutLabel(shortcutOf('addClips'))})`}
-          onClick={onAdd}
-        >
-          <Icon name="plus" />
-        </button>
+        {onAdd ? (
+          <button
+            type="button"
+            className={styles.add}
+            aria-label={a.button}
+            aria-keyshortcuts={shortcutOf('addClips')}
+            title={`${a.button} (${shortcutLabel(shortcutOf('addClips'))})`}
+            onClick={onAdd}
+          >
+            <Icon name="plus" />
+          </button>
+        ) : null}
       </header>
       <ul className={styles.list}>
         {sources.map(source => (
@@ -84,27 +82,6 @@ export function ClipBin({
           </li>
         ))}
       </ul>
-      <div
-        className={styles.drop}
-        data-over={over ? 'true' : undefined}
-        onDragOver={e => {
-          if (!hasFiles(e)) return;
-          e.preventDefault();
-          e.stopPropagation();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={e => {
-          if (!hasFiles(e)) return;
-          e.preventDefault();
-          e.stopPropagation();
-          setOver(false);
-          onDropFiles(e.dataTransfer);
-        }}
-      >
-        <p className={styles.dropTitle}>{a.dropTitle}</p>
-        <p>{a.dropBody}</p>
-      </div>
     </section>
   );
 }

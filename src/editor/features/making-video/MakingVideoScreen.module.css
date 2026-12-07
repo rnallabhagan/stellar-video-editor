@@ -1,6 +1,6 @@
 /*
  * Laptop: the number, steps and note on the left, "Best parts found" on
- * the right, Cancel centred under both (design 03). Narrow: one column,
+ * the right, Cancel centred under both. Narrow: one column,
  * number, steps, then the rows.
  */
 .page {
@@ -8,7 +8,7 @@
   flex-direction: column;
   width: 100%;
   max-width: var(--content-width);
-  min-height: calc(100vh - var(--top-bar-height));
+  min-height: calc(100cqh - var(--top-bar-height));
   margin: 0 auto;
   padding: var(--space-huge) var(--space-huge) var(--space-xxxl);
 }
@@ -339,7 +339,7 @@
 .failedPage {
   display: grid;
   place-items: center;
-  min-height: calc(100vh - var(--top-bar-height));
+  min-height: calc(100cqh - var(--top-bar-height));
   padding: var(--space-huge) var(--space-screen);
 }
 
@@ -386,7 +386,7 @@
   font-size: 12px;
 }
 
-@media (max-width: 899px) {
+@container (max-width: 899px) {
   .page {
     padding: var(--space-xl) var(--space-screen) var(--space-xl);
   }

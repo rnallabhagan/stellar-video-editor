@@ -1,4 +1,4 @@
-/* Timeline (design 05): tool row 52, ruler 26, video lane 64, text 30,
+/* Timeline: tool row 52, ruler 26, video lane 64, text 30,
  * music 42, lane bands padded 6. */
 .timeline {
   grid-area: timeline;
@@ -270,7 +270,7 @@
   box-shadow: var(--focus-ring);
 }
 
-/* Picked: a white frame (design 05, state 2). */
+/* Picked: a white frame. */
 .clip[data-selected='true'] {
   border: 3px solid var(--color-on-media);
   z-index: 1;
@@ -285,7 +285,7 @@
   transform: translateY(-6px);
 }
 
-/* Where a dragged clip will land (garnet, design 05 state 6). */
+/* Where a dragged clip will land (garnet). */
 .dropLine {
   position: absolute;
   top: 0;
@@ -434,8 +434,8 @@
   box-shadow: var(--focus-ring);
 }
 
-/* Tablet: track heads are icons only (design 05). */
-@media (max-width: 1179px) {
+/* Tablet: track heads are icons only. */
+@container (max-width: 1179px) {
   .body {
     grid-template-columns: 56px minmax(0, 1fr);
   }
@@ -452,8 +452,8 @@
   }
 }
 
-/* Narrow: no timeline (design 05 narrow fallback). */
-@media (max-width: 719px) {
+/* Narrow: no timeline. */
+@container (max-width: 719px) {
   .timeline {
     display: none;
   }
@@ -503,7 +503,7 @@
   display: none;
 }
 
-/* The open cut: filled garnet with a ring (design 07). */
+/* The open cut: filled garnet with a ring. */
 .cutDot[data-open] {
   border-color: var(--color-accent);
   background: var(--color-accent);

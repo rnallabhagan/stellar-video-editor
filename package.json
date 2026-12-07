@@ -6,9 +6,7 @@
   "author": "Codestellar Technologies Private Limited <rnallabhagan@codestellartech.com>",
   "license": "UNLICENSED",
   "type": "module",
-  "sideEffects": [
-    "*.css"
-  ],
+  "sideEffects": false,
   "files": [
     "dist"
   ],
@@ -20,11 +18,14 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./style.css": "./dist/style.css",
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "import": "./dist/react.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "vite build",
+    "build": "yarn assets && vite build && vite build --mode react",
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -32,10 +33,20 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "size": "node scripts/check-size.ts",
-    "verify": "yarn lint && yarn format:check && yarn typecheck && yarn test && yarn build && yarn size"
+    "verify": "yarn lint && yarn format:check && yarn typecheck && yarn test && yarn build && yarn size",
+    "assets": "node scripts/copy-assets.ts"
+  },
+  "peerDependencies": {
+    "react": ">=17"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@mediapipe/tasks-vision": "1.2.3",
     "@microsoft/api-extractor": "7.60.2",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "8.0.0",
@@ -46,25 +57,21 @@
     "@vitejs/plugin-react": "6.3.0",
     "eslint": "10.15.0",
     "eslint-plugin-react-hooks": "7.1.1",
-    "eslint-plugin-react-refresh": "0.5.8",
     "fake-indexeddb": "6.2.7",
     "globals": "17.14.0",
     "jsdom": "29.1.1",
+    "mediabunny": "1.65.2",
     "prettier": "2.8.8",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
     "vite": "8.4.0",
     "vite-plugin-dts": "5.1.2",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "zustand": "5.0.16"
   },
   "engines": {
     "node": ">= 22.18.0"
-  },
-  "dependencies": {
-    "@mediapipe/tasks-vision": "1.2.3",
-    "mediabunny": "1.65.2",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "zustand": "5.0.16"
   }
 }

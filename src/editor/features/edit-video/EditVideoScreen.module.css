@@ -1,17 +1,17 @@
-/* Laptop (design 05): bin 248 · viewer · inspector 344, the resize
+/* Laptop: bin 248 · viewer · inspector 344, the resize
  * handle, then the timeline across the full width. */
 .editor {
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr) 344px;
   grid-template-rows:
     auto minmax(0, 1fr) auto
-    min(var(--timeline-height), calc(100dvh - var(--top-bar-height) - 260px));
+    min(var(--timeline-height), calc(100cqh - var(--top-bar-height) - 260px));
   grid-template-areas:
     'top top top'
     'bin viewer inspector'
     'handle handle handle'
     'timeline timeline timeline';
-  height: 100dvh;
+  height: 100cqh;
   overflow: hidden;
 }
 
@@ -26,7 +26,7 @@
   grid-area: timeline;
 }
 
-/* Opening (design 05, state 8): spinner, what's happening, a count. */
+/* Opening: spinner, what's happening, a count. */
 .opening {
   display: grid;
   justify-items: center;
@@ -67,7 +67,7 @@
   font-size: 14px;
 }
 
-/* Videos dragged over the window (design 05 data-drag="files"). */
+/* Videos dragged over the window (data-drag="files"). */
 .editor {
   position: relative;
 }
@@ -96,7 +96,7 @@
 }
 
 /* Tablet (below 1180): no bin, inspector 300, track heads as icons. */
-@media (max-width: 1179px) {
+@container (max-width: 1179px) {
   .editor {
     grid-template-columns: minmax(0, 1fr) 300px;
     grid-template-areas:
@@ -108,8 +108,8 @@
 }
 
 /* Narrow (below 720): no timeline; watch and change the settings, with a
- * plain note saying why (design 05, narrow fallback). */
-@media (max-width: 719px) {
+ * plain note saying why. */
+@container (max-width: 719px) {
   .editor {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 60dvh auto auto;
@@ -119,7 +119,7 @@
       'note'
       'inspector';
     height: auto;
-    min-height: 100dvh;
+    min-height: 100cqh;
     overflow: visible;
     align-content: start;
   }

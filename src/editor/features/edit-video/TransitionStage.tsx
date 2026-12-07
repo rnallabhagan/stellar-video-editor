@@ -9,7 +9,7 @@ import styles from './TransitionStage.module.css';
 const t = strings.edit.transition;
 
 /**
- * The viewer while a cut is open (web design 07): clip A's last frame,
+ * The viewer while a cut is open: clip A's last frame,
  * the chosen transition between the two clips (Space plays its loop), and
  * clip B's first frame.
  */

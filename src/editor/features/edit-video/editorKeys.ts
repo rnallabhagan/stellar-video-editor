@@ -27,7 +27,6 @@ export type EditorAction =
   | 'bestPart'
   | 'export'
   | 'addClips'
-  | 'newEdit'
   | 'zoomIn'
   | 'zoomOut'
   | 'fit'
@@ -37,7 +36,7 @@ export type EditorAction =
 export type EditorKey = { action: EditorAction; shortcut: string };
 
 /**
- * Every key of Edit video in one list (design 05 `KEYS`): the key handler,
+ * Every key of Edit video in one list: the key handler,
  * tooltips and, later, the menus and the shortcuts list all read it.
  */
 export const EDITOR_KEYS: readonly EditorKey[] = [
@@ -66,7 +65,6 @@ export const EDITOR_KEYS: readonly EditorKey[] = [
   { action: 'bestPart', shortcut: 'b' },
   { action: 'export', shortcut: 'mod+e' },
   { action: 'addClips', shortcut: 'mod+o' },
-  { action: 'newEdit', shortcut: 'mod+n' },
   { action: 'zoomIn', shortcut: 'mod+=' },
   { action: 'zoomOut', shortcut: 'mod+-' },
   { action: 'fit', shortcut: 'shift+z' },
@@ -74,7 +72,7 @@ export const EDITOR_KEYS: readonly EditorKey[] = [
   { action: 'shortcuts', shortcut: '?' },
 ];
 
-/** The keyboard shortcuts sheet (design 05 state 7): three columns of rows. */
+/** The keyboard shortcuts sheet: three columns of rows. */
 export type KeyRow = { label: EditorAction; keys: readonly EditorAction[] };
 export const KEY_SHEET: readonly {
   group: 'playback' | 'edit' | 'app';

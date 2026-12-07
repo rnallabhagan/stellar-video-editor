@@ -2,9 +2,8 @@ import type { ReactElement } from 'react';
 
 /**
  * 2px-stroke line icons on a 24×24 grid, the same drawings as the phone
- * (apps/mobile/src/components/Icon.tsx; gear, pencil, copy follow Feather,
- * MIT). They take the text color (`currentColor`), so CSS decides the
- * color. Decorative: the button or link around an icon carries its label.
+ * app (gear, pencil, copy follow Feather, MIT). They take the text color
+ * (`currentColor`), so CSS decides the color. Decorative: the button or link around an icon carries its label.
  */
 export type IconName =
   | 'sparkle'

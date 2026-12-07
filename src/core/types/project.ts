@@ -1,6 +1,6 @@
 import type { PresetId, Timeline } from './timeline';
 
-/** A saved edit (§7). Shown in Recent edits; reopened in Preview. */
+/** A saved edit. Shown in Recent edits; reopened in Preview. */
 export type Project = {
   id: string;
   /** Default: "Nov 12 edit" (date only, no place). */

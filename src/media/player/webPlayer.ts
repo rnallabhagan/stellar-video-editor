@@ -4,6 +4,7 @@ import { MediaError } from '../errors';
 import type { MediaBlob } from '../probe/probe';
 import { audioPlan } from '../render/audioPlan';
 import { editPlan } from '../render/plan';
+import { toWorker, type WorkerMedia } from '../remote/remoteMedia';
 import type { PlayerRequest, PlayerResponse } from '../workers/playerProtocol';
 import { createAudioOut, type AudioOut, type ClockPoint } from './audioOut';
 import type { PlaybackStats } from './playback';
@@ -146,12 +147,18 @@ export function createWebPlayer({
     else job.resolve(data);
   });
 
-  const ask = (request: Unnumbered<NumberedRequest>): Promise<PlayerResponse> =>
+  const ask = (
+    request: Unnumbered<NumberedRequest>,
+    transfer: Transferable[] = [],
+  ): Promise<PlayerResponse> =>
     new Promise((resolve, reject) => {
       const id = nextId++;
       waiting.set(id, { resolve, reject });
-      worker.postMessage({ ...request, id } as NumberedRequest);
+      worker.postMessage({ ...request, id } as NumberedRequest, transfer);
     });
+
+  /** The files the worker has, by uri: sent once, kept while in the edit. */
+  const sent = new Map<string, { file: MediaBlob; release: () => void }>();
 
   const pause = async (): Promise<number> => {
     if (!playing) return position;
@@ -219,7 +226,33 @@ export function createWebPlayer({
       );
       const { width, height } = outputSize(timeline.aspect, PREVIEW_SHORT_SIDE);
       audio.load(audioPlan(timeline, editPlan(timeline)), files);
-      const reply = await ask({ type: 'load', timeline, files, width, height });
+      const fresh: Record<string, WorkerMedia> = {};
+      const keep: string[] = [];
+      const transfer: Transferable[] = [];
+      const dropped: (() => void)[] = [];
+      for (const [uri, file] of Object.entries(files)) {
+        const before = sent.get(uri);
+        if (before?.file === file) {
+          keep.push(uri);
+          continue;
+        }
+        if (before) dropped.push(before.release);
+        const out = toWorker(file);
+        fresh[uri] = out.value;
+        transfer.push(...out.transfer);
+        sent.set(uri, { file, release: out.release });
+      }
+      for (const [uri, before] of sent) {
+        if (!(uri in files)) {
+          dropped.push(before.release);
+          sent.delete(uri);
+        }
+      }
+      const reply = await ask(
+        { type: 'load', timeline, files: fresh, keep, width, height },
+        transfer,
+      );
+      dropped.forEach(release => release());
       if (reply.type !== 'loaded') throw new Error('Player: unexpected reply');
       durationSec = reply.durationSec;
       position = 0;
@@ -264,6 +297,8 @@ export function createWebPlayer({
       stopTicker();
       audio.dispose();
       worker.terminate();
+      for (const { release } of sent.values()) release();
+      sent.clear();
       for (const job of waiting.values()) {
         job.reject(new MediaError('E_CANCELLED', 'The player was closed.'));
       }

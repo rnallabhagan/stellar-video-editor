@@ -7,12 +7,8 @@ import {
   type CSSProperties,
   type ReactElement,
 } from 'react';
-import {
-  Link,
-  useLocation,
-  useNavigate,
-  useParams,
-} from '../../temporary/router';
+import { useKeyTarget } from '../../app/frame';
+import { editIdOf, useView, useViewActions } from '../../app/view';
 import { getTrack } from 'stellar-core/catalog/music/tracks';
 import {
   dropPart,
@@ -46,7 +42,6 @@ import { clipTitle } from '../making-video/makingRows';
 import { EditorTopBar } from '../edit-video/EditorTopBar';
 import { keyBelongsToTarget } from '../edit-video/editorKeys';
 import { clockText } from '../edit-video/editTime';
-import type { BarMenu } from '../edit-video/MenuBar';
 import { useEditPlayer } from '../edit-video/useEditPlayer';
 import { useFileNames, useStills } from '../edit-video/useEditMedia';
 import { useOpenEdit } from '../edit-video/useOpenEdit';
@@ -72,16 +67,16 @@ type Drafting = {
 };
 
 /**
- * Best parts (web design 08): every part Stellar found in each video and
+ * Best parts: every part Stellar found in each video and
  * why. All videos in a list on the left; the chosen part playing on the
  * right with its reasons, Keep / Drop and Try another part. Changes are a
  * draft (⌘Z undoes them here) until Update edit, one Undo step in the
  * editor; leaving another way changes nothing.
  */
 export function BestPartsScreen(): ReactElement {
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const location = useLocation();
+  const view = useView();
+  const id = editIdOf(view);
+  const viewActions = useViewActions();
   const services = useServices();
   const { edit, history } = services;
   const open = useOpenEdit(id);
@@ -115,7 +110,8 @@ export function BestPartsScreen(): ReactElement {
     Record<string, { inSec: number; outSec: number }[]>
   >({});
   if (ready && timeline && drafting === null) {
-    const picked = (location.state as { clipId?: string } | null)?.clipId;
+    const picked =
+      view.name === 'bestParts' ? view.clipId ?? undefined : undefined;
     setDrafting({
       draft: startParts(
         timeline.clips,
@@ -229,7 +225,7 @@ export function BestPartsScreen(): ReactElement {
     autoplay: false,
   });
 
-  const back = (): void => void navigate(`/edit/${id}`);
+  const back = (): void => viewActions.back();
   const keep = (): void => {
     if (!draft || !spare) return;
     const next = keepPart(draft, spare.id, grid, order);
@@ -274,7 +270,7 @@ export function BestPartsScreen(): ReactElement {
     back();
   };
 
-  // Keys (design 08): ↑ ↓ parts across all videos, ↵ keep, ⌫ drop,
+  // Keys: ↑ ↓ parts across all videos, ↵ keep, ⌫ drop,
   // A another, Space plays, ⌘Z / ⇧⌘Z the draft's Undo, Esc back.
   const onKey = (event: KeyboardEvent): void => {
     if (event.defaultPrevented || !draft) return;
@@ -324,76 +320,39 @@ export function BestPartsScreen(): ReactElement {
   useLayoutEffect(() => {
     keyRef.current = onKey;
   });
+  const keyTarget = useKeyTarget();
   useEffect(() => {
-    const listen = (event: KeyboardEvent): void => keyRef.current(event);
-    window.addEventListener('keydown', listen);
-    return () => window.removeEventListener('keydown', listen);
-  }, []);
+    const listen = (event: Event): void => {
+      if (event instanceof KeyboardEvent) keyRef.current(event);
+    };
+    keyTarget.addEventListener('keydown', listen);
+    return () => keyTarget.removeEventListener('keydown', listen);
+  }, [keyTarget]);
 
   if (open.status === 'notFound' || open.status === 'failed') {
     return (
       <>
-        <TopBar />
+        <TopBar onClose={() => viewActions.close({ reason: 'user' })} />
         <div className={page.page}>
           <h1 className={page.title}>
             {open.status === 'notFound'
               ? strings.edit.notFound
               : strings.edit.openFailed}
           </h1>
-          <Link to="/" className={page.link}>
-            {strings.edit.backHome}
-            <Icon name="arrow" size={18} />
-          </Link>
+          <button
+            type="button"
+            className={page.link}
+            onClick={() => viewActions.close({ reason: 'user' })}
+          >
+            {strings.closeEditor}
+            <Icon name="close" size={18} />
+          </button>
         </div>
       </>
     );
   }
 
   const aspect = timeline?.aspect ?? '9:16';
-  const menus: BarMenu[] = [
-    {
-      id: 'file',
-      label: strings.edit.menus.file,
-      items: [
-        {
-          id: 'back',
-          label: t.back,
-          icon: 'back',
-          shortcut: 'Esc',
-          onSelect: back,
-        },
-        {
-          id: 'home',
-          label: strings.edit.menus.backHome,
-          icon: 'back',
-          separated: true,
-          onSelect: () => void navigate('/'),
-        },
-      ],
-    },
-    {
-      id: 'edit',
-      label: strings.edit.menus.edit,
-      items: [
-        {
-          id: 'undo',
-          label: strings.edit.menus.undo(null),
-          icon: 'undo',
-          shortcut: '⌘Z',
-          disabled: !drafting?.past.length,
-          onSelect: undo,
-        },
-        {
-          id: 'redo',
-          label: strings.edit.menus.redo(null),
-          icon: 'redo',
-          shortcut: '⇧⌘Z',
-          disabled: !drafting?.future.length,
-          onSelect: redo,
-        },
-      ],
-    },
-  ];
 
   const chips = part ? chipsOf(part.reasons) : [];
   const leftOut =
@@ -438,7 +397,7 @@ export function BestPartsScreen(): ReactElement {
         onRedo={redo}
         undoLabel={strings.edit.menus.undo(null)}
         redoLabel={strings.edit.menus.redo(null)}
-        menus={menus}
+        onClose={viewActions.requestClose}
         canExport={false}
         exportHidden
         onExport={() => undefined}

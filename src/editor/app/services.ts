@@ -54,8 +54,12 @@ import {
   type PendingClipsStoreApi,
 } from 'stellar-core/state/pendingClipsStore';
 import type { StoreApi } from 'zustand/vanilla';
-import { createWebMediaEngine, createWebPlayer } from 'stellar-media-web';
-import type { WebPlayer } from 'stellar-media-web';
+import {
+  createWebMediaEngine,
+  createWebPlayer,
+  faceAssetsAt,
+} from 'stellar-media-web';
+import type { MediaBlob, WebPlayer } from 'stellar-media-web';
 import { createBundledFetcher, isBundled } from '../host/assets';
 import { createHostClips, type HostClipsStoreApi } from '../host/hostClips';
 import {
@@ -63,24 +67,33 @@ import {
   type MediaLibrary,
 } from '../host/mediaLibrary';
 import { createDbConnection, openStellarDb } from '../storage/database';
+import { createIndexedDbAnalysisCache } from '../storage/indexedDbStorage';
 import {
-  createIndexedDbAnalysisCache,
-  createIndexedDbProjects,
-  createIndexedDbSettings,
-} from '../storage/indexedDbStorage';
+  createMemoryProjects,
+  createMemorySettings,
+  withMemoryFallback,
+} from '../storage/memoryStorage';
 
 /**
- * Saved edits' stills fill Home's hero (about 700 CSS px wide, twice that
- * on Retina screens): 1280 px JPEGs, about 77 kB in each project record.
- * The engine's default (320 px, as on the phone) stays for small ones.
+ * The edit's still, kept with it in memory. Nothing shows it large (there
+ * is no list of saved edits), so the engine's small size is enough.
  */
-export const SAVED_STILL_WIDTH = 1280;
+export const SAVED_STILL_WIDTH = 320;
 
 /**
- * Composition root (docs/ARCHITECTURE.md §3): the one place where the web
- * app's adapters meet stellar-core. The app makes one set at start
- * (App.tsx); tests make their own, each on a fresh database.
+ * Composition root: the one place where the browser adapters meet
+ * stellar-core. Each mounted editor makes one set; tests make their own,
+ * each on a fresh database.
  */
+/** The finished video, as the host's onExport receives it. */
+export type ExportResult = {
+  blob: Blob;
+  fileName: string;
+  durationSec: number;
+  width: number;
+  height: number;
+};
+
 export type Services = {
   projects: ProjectRepository;
   analysisCache: AnalysisCache;
@@ -90,11 +103,13 @@ export type Services = {
   mediaLibrary: MediaLibrary;
   /** The browser's media stack (stellar-media-web). */
   media: MediaEngine;
+  /** Ends the media stack's workers (the editor is closing). */
+  disposeMedia: () => void;
   /**
    * The file behind any uri an edit uses: picked videos (the media
    * library) and the bundled music. What the player is given.
    */
-  resolveMediaFile: (uri: string) => Promise<Blob>;
+  resolveMediaFile: (uri: string) => Promise<MediaBlob>;
   /**
    * The live player, drawing on [canvas] (stellar-media-web: a worker
    * decodes and draws, the page plays the sound). Tests pass a fake:
@@ -116,20 +131,29 @@ export type Services = {
   exportPrefs: StoreApi<ExportPrefs>;
   /** Signals per clip, analysed once and cached (IndexedDB). */
   analysis: AnalysisService;
-  /** Saving and opening edits (Recent edits). */
+  /** Saving and opening the edit (in memory, for this mount). */
   projectService: ProjectService;
   /** The host's videos in the order passed, with names and thumbnails. */
   chosen: HostClipsStoreApi;
+  /**
+   * Asks the host for more videos (Add clips) and adds them to the media
+   * library; null when the host can't hand any over.
+   */
+  requestVideos: (() => Promise<{ uri: string; name: string }[]>) | null;
+  /** The host's name for the exported file (without .mp4), or null for the edit's title. */
+  exportFileName: string | null;
+  /** Hands the exported video to the host; null: a download instead. */
+  deliverExport: ((result: ExportResult) => Promise<void>) | null;
   /** Making a video from picked clips (the Making video screen). */
   maker: MakingStoreApi;
   /**
    * The advanced add-on's hooks (ramp presets, Snap ramps to beats), or
    * null in the store edition, where those controls don't appear at all
-   * (CLAUDE.md §1 "Editions"). Screens show them only in Advanced mode
+   * (no add-on code there). Screens show them only in Advanced mode
    * (`useAddOn`).
    */
   advanced: AdvancedPlugin | null;
-  /** Standard / Advanced editing mode (CLAUDE.md §1 "Feature modes"). */
+  /** Standard / Advanced editing mode. */
   editingMode: EditingModeStoreApi;
 };
 
@@ -140,25 +164,41 @@ export function createServices(
     makePlayer?: Services['makePlayer'];
     /** Tests pick the edition; the app gets the build's (`stellar-edition`). */
     advanced?: AdvancedPlugin | null;
-    /** Tests start in a mode; the app reads the saved one (`load`). */
+    /** The host's editing mode; Standard by default. */
     mode?: EditingMode;
     /** Where the host serves the editor's assets (music). Default `/stellar/`. */
     assetsUrl?: string;
+    /** Add clips through the host (see `Services.requestVideos`). */
+    requestVideos?: Services['requestVideos'];
+    deliverExport?: Services['deliverExport'];
+    exportFileName?: string;
   } = {},
 ): Services {
   const db = createDbConnection(() =>
     openStellarDb(options.indexedDB ?? globalThis.indexedDB),
   );
-  const projects = createIndexedDbProjects(db);
-  const analysisCache = createIndexedDbAnalysisCache(db);
+  // One edit per mount: nothing about it is kept in the host's origin.
+  const projects = createMemoryProjects();
+  // Analyses are kept (by file, not by its contents) so the same videos open faster.
+  const analysisCache = withMemoryFallback(createIndexedDbAnalysisCache(db));
   const mediaLibrary = createHostMediaLibrary();
-  const fetchBundled = createBundledFetcher(options.assetsUrl ?? '/stellar/');
-  const media =
-    options.media ??
-    createWebMediaEngine({ resolveFile: uri => mediaLibrary.resolve(uri) });
+  const assetsUrl = options.assetsUrl ?? '/stellar/';
+  const fetchBundled = createBundledFetcher(assetsUrl);
+  let disposeMedia = (): void => undefined;
+  const makeWebMedia = (): MediaEngine => {
+    const web = createWebMediaEngine({
+      resolveFile: uri => mediaLibrary.resolve(uri),
+      faceAssets: faceAssetsAt(assetsUrl),
+    });
+    disposeMedia = () => web.dispose();
+    return web;
+  };
+  const media = options.media ?? makeWebMedia();
   const projectsStore = createProjectsStore(projects);
 
-  const settings = createIndexedDbSettings(db);
+  const settings = createMemorySettings(
+    options.mode ? { editingMode: options.mode } : {},
+  );
   const advanced =
     options.advanced === undefined ? advancedAddOn : options.advanced;
   const editingMode = createEditingModeStore(settings);
@@ -185,11 +225,12 @@ export function createServices(
     projectsStore,
     warn: (message, error) => console.warn(message, error),
   });
-  const resolveMediaFile = (uri: string): Promise<Blob> =>
+  const resolveMediaFile = (uri: string): Promise<MediaBlob> =>
     isBundled(uri) ? fetchBundled(uri) : mediaLibrary.resolve(uri);
   return {
     mediaLibrary,
     media,
+    disposeMedia: () => disposeMedia(),
     resolveMediaFile,
     makePlayer:
       options.makePlayer ??
@@ -214,6 +255,9 @@ export function createServices(
     analysis,
     projectService,
     chosen: createHostClips(),
+    requestVideos: options.requestVideos ?? null,
+    deliverExport: options.deliverExport ?? null,
+    exportFileName: options.exportFileName ?? null,
     maker: createVideoMaker({
       media,
       analysis,

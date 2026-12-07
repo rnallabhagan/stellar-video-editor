@@ -108,7 +108,7 @@ export function makingProgress(s: MakingState): number {
 
 /**
  * Making a video from picked clips: the use case behind the Making video
- * screen (the phone's Analyzing, CLAUDE.md §3.2 screen 3), platform-free.
+ * screen (the phone's Analyzing), platform-free.
  * Each app makes one in its composition root.
  */
 export function createVideoMaker({

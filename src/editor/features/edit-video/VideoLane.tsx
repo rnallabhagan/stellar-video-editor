@@ -49,7 +49,7 @@ type Drag = {
 };
 
 /**
- * The Video lane's clips (design 05): a listbox (Tab in, ← → move, Enter
+ * The Video lane's clips: a listbox (Tab in, ← → move, Enter
  * picks, ⌥ ← → moves the clip). Click picks a clip, right-click (or the
  * menu key) opens its menu, dragging lifts it and a garnet line shows
  * where it will land.
@@ -83,10 +83,11 @@ export function VideoLane({
   onAddPart: (uri: string, at: number) => void;
   /** The cut whose transition is open (after clip [index]), or null. */
   selectedCut: number | null;
-  /** A cut dot clicked: its transition opens (design 07). */
+  /** A cut dot clicked: its transition opens. */
   onCut: (index: number) => void;
   /** The "+" tile after the last clip. */
-  onAddClips: () => void;
+  /** Left out when the host can't hand over more videos. */
+  onAddClips?: () => void;
   addClipsKey: string;
   /** Videos being added: a placeholder each after the last clip. */
   pending?: readonly PendingClip[];
@@ -269,7 +270,7 @@ export function VideoLane({
           </div>
         );
       })}
-      {/* A dot on every cut (design 07): quiet for a plain cut, the
+      {/* A dot on every cut: quiet for a plain cut, the
           transition icon when one is set, garnet with a ring when open. */}
       {clips.slice(0, -1).map((clip, i) => {
         const type = clip.transitionOut?.type ?? 'cut';
@@ -356,23 +357,25 @@ export function VideoLane({
         );
       })}
       {/* "+" after the last clip: Add clips (as File → Add clips…). */}
-      <button
-        type="button"
-        className={styles.addTile}
-        style={{
-          left:
-            xOf(starts[clips.length], px) +
-            pending.length * PENDING_PART_SEC * px +
-            6,
-        }}
-        aria-label={`${strings.edit.timeline.addClips} (${addClipsKey})`}
-        aria-keyshortcuts="Meta+O"
-        title={`${strings.edit.timeline.addClips} (${addClipsKey})`}
-        onPointerDown={event => event.stopPropagation()}
-        onClick={onAddClips}
-      >
-        <Icon name="plus" size={22} />
-      </button>
+      {onAddClips ? (
+        <button
+          type="button"
+          className={styles.addTile}
+          style={{
+            left:
+              xOf(starts[clips.length], px) +
+              pending.length * PENDING_PART_SEC * px +
+              6,
+          }}
+          aria-label={`${strings.edit.timeline.addClips} (${addClipsKey})`}
+          aria-keyshortcuts="Meta+O"
+          title={`${strings.edit.timeline.addClips} (${addClipsKey})`}
+          onPointerDown={event => event.stopPropagation()}
+          onClick={onAddClips}
+        >
+          <Icon name="plus" size={22} />
+        </button>
+      ) : null}
       {binSlot !== null ? (
         <span
           className={styles.dropLine}

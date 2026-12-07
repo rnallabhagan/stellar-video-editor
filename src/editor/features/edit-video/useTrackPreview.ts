@@ -1,3 +1,4 @@
+import { isRemote } from 'stellar-media-web';
 import { useEffect, useRef, useState } from 'react';
 import { musicStartOf } from 'stellar-core/engine/beats';
 import { getTrack } from 'stellar-core/catalog/music/tracks';
@@ -36,6 +37,8 @@ export function useTrackPreview(): {
     const track = getTrack(id);
     resolveMediaFile(track.audioUri)
       .then(file => {
+        // Music is bundled with the editor, so always a local file.
+        if (isRemote(file)) throw new Error('Music must be a local file.');
         const a = new Audio(URL.createObjectURL(file));
         a.currentTime = musicStartOf(track);
         a.onended = () => setPlaying(p => (p === id ? null : p));

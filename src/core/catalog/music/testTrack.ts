@@ -1,8 +1,8 @@
 import type { Track } from '../../types/music';
 
 /**
- * Steady 120 BPM, 4/4 placeholder used until licensed tracks are bundled
- * (Phase 3). Audio: android/app/src/main/assets/music/test-120.m4a — a
+ * Steady 120 BPM, 4/4 placeholder used until licensed tracks are bundled.
+ * Audio: public-assets/music/test-120.m4a — a
  * synthesized kick/hat/pad loop, 90 s, kick on every beat from 0 s.
  */
 function makeGrid(bpm: number, durationSec: number): number[] {

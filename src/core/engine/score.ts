@@ -17,7 +17,7 @@ const DARK_MAX = 35;
 const BRIGHT_MAX = 225;
 /** Below this normalized sharpness the window is "blurry" (score × 0.4). */
 const BLURRY_BELOW = 0.15;
-/** A component this high earns its reason chip (§9.5). */
+/** A component this high earns its reason chip. */
 const REASON_MIN = 0.7;
 /**
  * "Scenic" also needs a calm shot. Judged on RAW motion (mean luma change
@@ -43,7 +43,7 @@ export function exposureOk(
 }
 
 /**
- * The four components of §9.3. [hasFaces] false = faces were never looked
+ * The four score components. [hasFaces] false = faces were never looked
  * for (Standard editing mode): faces is null and its weight is shared out,
  * like audio for a silent clip.
  */
@@ -85,7 +85,7 @@ export function weightedSum(c: Components, weights: Weights): number {
   return total <= 0 ? 0 : sum / total;
 }
 
-/** Final score with the blur and darkness penalties of §9.3. */
+/** Final score with the blur and darkness penalties. */
 export function windowScore(
   w: NormalizedWindow,
   c: Components,
@@ -100,7 +100,7 @@ export function windowScore(
 /** Clip-wide maxima, for the "peak of the clip" reasons. */
 type ClipPeaks = { peak: number | null; motion: number | null };
 
-/** Reason chips for one window (§9.5). */
+/** Reason chips for one window. */
 export function reasonsFor(
   w: NormalizedWindow,
   c: Components,
@@ -171,8 +171,8 @@ export function scoreClip(fine: ClipSignals, preset: Preset): ScoredWindow[] {
  */
 /**
  * [signals] as [mode] may rank them: Standard never ranks by faces, even
- * when an edit opened in Advanced still holds face data (patent screen §5).
- * Defaults to Standard, the safe side.
+ * when an edit opened in Advanced still holds face data (faces carry
+ * patent doubt). Defaults to Standard, the safe side.
  */
 export function signalsForMode(
   signals: ClipSignals,

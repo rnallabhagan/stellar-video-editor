@@ -10,19 +10,19 @@ import type { ClipOrder } from '../types/timeline';
 import { isPhotoUri, PHOTO_SCORE } from './photos';
 import { median } from './stats';
 
-/** Clips shorter than this are skipped (§8). */
+/** Clips shorter than this are skipped. */
 export const MIN_CLIP_SEC = 2;
 
-/** Most videos one edit can use (§1: import 1–20 videos). */
+/** Most videos one edit can use (1–20 videos). */
 export const MAX_CLIPS = 20;
-/** Picks from the same video must start at least this far apart (§9.5.3). */
+/** Picks from the same video must start at least this far apart. */
 export const SUPPRESS_SEC = 4;
-/** Windows scoring at or below this are never picked (§9.5.6). */
+/** Windows scoring at or below this are never picked. */
 export const MIN_SCORE = 0.15;
-/** A cut further than this inside a window splits two shots (§9.5.5). */
+/** A cut further than this inside a window splits two shots. */
 export const CUT_MARGIN_SEC = 0.5;
 
-/** §9.5.1: number of clips the edit needs. At least 1. */
+/** Number of clips the edit needs. At least 1. */
 export function slotsFor(targetSec: number, preset: Preset): number {
   return Math.max(1, Math.round(targetSec / preset.avgClipSec));
 }
@@ -36,7 +36,7 @@ export function sourceWeight(windows: readonly ScoredWindow[]): number {
 }
 
 /**
- * §9.5.4: most picks each video may contribute — 1.5 × slots shared out by
+ * Most picks each video may contribute — 1.5 × slots shared out by
  * [sourceWeight], at least 1. Long, lively videos give more; a short or weak
  * one gives one (or none when nothing clears MIN_SCORE).
  */
@@ -93,7 +93,7 @@ function standoutPeak(
 }
 
 /**
- * §9.5.5: if a scene cut splits the window (more than 0.5 s on both sides),
+ * If a scene cut splits the window (more than 0.5 s on both sides),
  * keep only the shot that contains the peak — the window is moved to start
  * (or end) at the cut, staying inside the source.
  */
@@ -126,7 +126,7 @@ export function avoidCut(
 }
 
 /**
- * §9.5: greedy best-first selection across all clips.
+ * Greedy best-first selection across all clips.
  * [clips] must already be scored with the same preset.
  */
 export function selectMoments(
@@ -207,7 +207,7 @@ export function selectMoments(
 
   return {
     picks: orderForEdit(picks, order),
-    // §9.5.7: not enough good footage → shorter edit, never repeated clips.
+    // Not enough good footage → shorter edit, never repeated clips.
     targetSec: Math.min(aimSec, picks.length * clipSec),
     clipSec,
     skipped,
@@ -256,7 +256,7 @@ function toPick(w: ScoredWindow, clip: ScoredClip, clipIndex: number): Pick {
 }
 
 /**
- * §9.5.8: by filming time (unknown dates last, keeping input order), or in
+ * By filming time (unknown dates last, keeping input order), or in
  * input order when the order was given; then by in-point.
  */
 function orderForEdit(picks: Pick[], order: ClipOrder): Pick[] {
@@ -274,7 +274,7 @@ function byDate(a: number | null, b: number | null): number {
 }
 
 /**
- * Videos in the order a date-ordered edit puts them (§9.5.8): by filming
+ * Videos in the order a date-ordered edit puts them: by filming
  * date, unknown dates last, otherwise as given. For lists shown before the
  * edit is made (web Chosen clips), so their numbers match the edit.
  */

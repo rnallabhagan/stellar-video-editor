@@ -18,13 +18,20 @@ export interface FileInput extends InputBase {
 /** A video in the host's storage, streamed with HTTP Range requests. */
 export interface UrlInput extends InputBase {
   type: 'url';
-  /** `https:` or `blob:` only. */
+  /**
+   * `https:` or `blob:` only. An `https:` video is read in byte ranges as
+   * it's needed (HTTP Range requests), or whole if the server doesn't
+   * answer ranges.
+   */
   url: string;
   /** Static headers, or a function called before each request (for short-lived tokens). */
   headers?: HeadersInit | (() => HeadersInit | Promise<HeadersInit>);
   /** Default `'omit'`. */
   credentials?: RequestCredentials;
-  /** Optional size hint in bytes; saves a HEAD request. */
+  /**
+   * The file's size in bytes. Needed only when a cross-origin server
+   * doesn't expose `Content-Range` (Access-Control-Expose-Headers).
+   */
   sizeBytes?: number;
 }
 
@@ -62,3 +69,42 @@ export type EditorErrorCode =
   | 'E_OOM'
   | 'E_ASSETS'
   | 'E_CANCELLED';
+
+/** How the editor makes and shows the video. Read once, when it mounts. */
+export interface EditorConfig {
+  /** 'reel' (short, cut on the beat) or 'long' (keeps the story). Default 'reel'. */
+  type?: 'reel' | 'long';
+  /** The video's shape; 'auto' follows the clips. Default 'auto'. */
+  aspect?: 'auto' | '9:16' | '16:9' | '1:1' | '4:5';
+  /** Length of a reel in seconds. Default 30. */
+  lengthSec?: 15 | 30 | 60;
+  /** What the cut looks for. Default 'action'. */
+  style?: 'action' | 'people' | 'scenic';
+  /** Export quality. Default '1080p'. */
+  quality?: '720p' | '1080p';
+  /** Export frame rate; 'auto' follows the clips. Default 'auto'. */
+  frameRate?: 'auto' | 30 | 60;
+  /** Default 'night'. 'system' follows the device. */
+  theme?: 'night' | 'light' | 'system';
+  /** Default 'standard'. 'advanced' adds face checks (slower, a larger download). */
+  editingMode?: 'standard' | 'advanced';
+  /** Where the host serves the editor's assets (fonts, music). Default '/stellar/'. */
+  assetsUrl?: string;
+  /** The exported file's name, without '.mp4'. Default: the edit's title. */
+  fileName?: string;
+  /** Limits the host may lower (never raise). */
+  limits?: InputLimits;
+}
+
+/** The exported video, as `onExport` receives it. */
+export interface ExportResult {
+  /** An MP4 (H.264 video, AAC audio). */
+  blob: Blob;
+  fileName: string;
+  durationSec: number;
+  width: number;
+  height: number;
+}
+
+/** Why the editor closed. */
+export type CloseReason = 'user' | 'cancelled' | 'failed' | 'exported';

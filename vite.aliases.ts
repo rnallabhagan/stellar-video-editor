@@ -13,4 +13,9 @@ export const aliases: Alias[] = [
   { find: /^stellar-core\/(.*)$/, replacement: srcPath('core/$1') },
   { find: /^stellar-media-web$/, replacement: srcPath('media/index.ts') },
   { find: /^stellar-edition$/, replacement: srcPath('editor/app/noAddOn.ts') },
+  // The React wrapper's import of the editor (a separate file when built).
+  {
+    find: /^stellar-video-editor-entry$/,
+    replacement: srcPath('index.ts'),
+  },
 ];

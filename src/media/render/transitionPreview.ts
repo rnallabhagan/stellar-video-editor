@@ -13,8 +13,8 @@ import {
 
 /**
  * Clip A's two stills (≈1.4 s before its end, its last frame) and clip B's
- * (its first frame, ≈1.4 s in): what a transition preview blends (web
- * design 07: "two decoded frames per clip blended on a canvas").
+ * (its first frame, ≈1.4 s in): what a transition preview blends (two
+ * decoded frames per clip blended on a canvas).
  */
 export type PreviewFrames = {
   a: readonly [TexImageSource, TexImageSource];
@@ -204,7 +204,7 @@ const mat3Of = (m: Affine): Float32Array =>
   new Float32Array([m[0], m[1], 0, m[2], m[3], 0, m[4], m[5], 1]);
 
 /**
- * The Transition inspector's previews (web design 07): one WebGL2 context
+ * The Transition inspector's previews: one WebGL2 context
  * draws every tile and the viewer's big preview, each copied into its own
  * canvas (browsers allow few contexts). Null where WebGL2 is missing: the
  * screen then shows a plain still.

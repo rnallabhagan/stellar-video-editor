@@ -24,7 +24,7 @@ const landscape: PictureParams = {
   fill: false,
 };
 
-describe('fill window (↔ Swift ClipFrame.window, Phase 13 test)', () => {
+describe('fill window (↔ Swift ClipFrame.window)', () => {
   it('matches the phone’s numbers', () => {
     const w = fillWindowForRatio(1920, 1080, 9 / 16, 0.95, 0.5);
     near(w.h, 1);

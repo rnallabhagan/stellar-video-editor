@@ -13,13 +13,13 @@ import type {
 import type { Timeline } from '../types/timeline';
 
 /**
- * The media port (docs/ARCHITECTURE.md §2): everything the editor needs
+ * The media port: everything the editor needs
  * from a platform's media stack. Adapters: `stellar-media` on the phone
  * (Kotlin + Swift), `stellar-media-web` in the browser.
  *
  * Media is addressed by `uri`: a content:// or file:// URI on the phone, an
  * adapter-defined id on the web. The core never opens it itself.
- * Calls reject with an error whose code `errorCodeOf` reads (CLAUDE.md §6.1).
+ * Calls reject with an error whose code `errorCodeOf` reads.
  */
 export interface MediaEngine {
   /** Duration, size, rotation and dates of a video. */

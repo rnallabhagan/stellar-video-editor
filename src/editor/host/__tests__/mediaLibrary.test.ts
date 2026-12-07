@@ -28,6 +28,7 @@ describe('host media library', () => {
     const named = await library.resolve(
       await library.add({ file: blob, name: 'party.webm' }),
     );
+    if (!(named instanceof File)) throw new Error('expected a File');
     expect(named.name).toBe('party.webm');
     expect(named.type).toBe('video/webm');
     expect(named.size).toBe(4);

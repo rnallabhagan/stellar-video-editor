@@ -2,3 +2,6 @@ dist
 coverage
 node_modules
 PLAN.md
+
+# Copied from @mediapipe/tasks-vision by scripts/copy-assets.ts
+public-assets/models/vision_wasm_module_internal.*

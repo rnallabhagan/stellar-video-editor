@@ -1,7 +1,7 @@
 import type { RampPoint, TransitionAlign } from './timeline';
 
 /**
- * Editions (CLAUDE.md §1 "Editions"):
+ * Editions:
  * - `store`: the core editor, sold and shipped. No add-on code at all.
  * - `store-advanced`: core + the advanced add-on (modules/stellar-advanced),
  *   for a client who has done their own patent check; their branding.
@@ -17,8 +17,8 @@ export type Edition = 'store' | 'store-advanced' | 'internal';
 export type RampPreset = { id: string; label: string; points: RampPoint[] };
 
 /**
- * Speed ramp helpers (Phase 14). Presets and snapping speed changes to the
- * music are patent-risk (§16 rule 12, owner 2026-11-23), so only the add-on
+ * Speed ramp helpers. Presets and snapping speed changes to the
+ * music carry patent risk, so only the add-on
  * has them; the core draws ramps by hand.
  */
 export type SpeedPlugin = {
@@ -37,7 +37,7 @@ export type SpeedPlugin = {
 
 /**
  * Transition placement on the beat (owner's Transition design, 2026-11-24).
- * Beat-timed transitions are patent-risk (§16 rule 12), so the "Centre on
+ * Beat-timed transitions carry patent risk, so the "Centre on
  * the beat" switch is the add-on's; the core always centres.
  */
 export type TransitionPlugin = {

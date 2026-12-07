@@ -17,7 +17,7 @@ import { beatsOf, beatSecOf, editSecOf, relayout } from './edit';
 import { CENTRE, fillWindow } from './frame';
 
 /**
- * Clip tools (Phase 14): split, duplicate, rotate, flip, volume. Pure; each
+ * Clip tools: split, duplicate, rotate, flip, volume. Pure; each
  * returns new clips laid on the beat grid, or null when it can't apply.
  */
 
@@ -242,7 +242,7 @@ export function setClipVolume(
 export type ClipSpeed = { speed: number } | { ramp: readonly RampPoint[] };
 
 /**
- * Clip [index] at a new speed (Phase 14 Speed screen), the user's. The edit
+ * Clip [index] at a new speed (Speed screen), the user's. The edit
  * is laid out again so every cut stays on a beat: the clip's source range
  * grows or shrinks to the nearest whole beats (trimmed, never stretched).
  * A flat ramp is saved as one speed; 1× leaves no speed field at all.

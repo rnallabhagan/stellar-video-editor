@@ -24,7 +24,7 @@ const c = lively('v:c', 1000);
 const sourcesInEdit = (uris: string[]): string[] =>
   uris.filter((uri, i) => uris.indexOf(uri) === i);
 
-describe('clip order (§9.5.8, web Chosen clips)', () => {
+describe('clip order (Chosen clips)', () => {
   it('by default the edit follows the filming dates', () => {
     const { timeline } = buildTimeline({
       clips: [a, b, c],

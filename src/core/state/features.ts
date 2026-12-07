@@ -3,9 +3,9 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { SettingsRepository } from '../ports/storage';
 
 /**
- * Editing mode (owner, 2026-12-02; CLAUDE.md §1 "Feature modes"). The one
- * place that decides which features with patent doubt are on
- * (docs/release/patent-screen.md §5). Everything else reads this module.
+ * Editing mode (owner, 2026-12-02). The one place that decides which
+ * features with patent doubt are on (they stay off in Standard).
+ * Everything else reads this module.
  * - `standard` (default): highlights from motion, sound and sharpness only;
  *   the first auto edit cuts freely; Fill crops centre on motion, else the
  *   middle; add-on tools hidden.

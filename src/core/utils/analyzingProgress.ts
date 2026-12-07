@@ -27,7 +27,7 @@ export function etaSeconds(elapsedMs: number, progress: number): number | null {
 }
 
 /**
- * The five checklist steps (§3.2). Analysis runs all signals together, so
+ * The five checklist steps. Analysis runs all signals together, so
  * the first four steps advance with analysis progress; "Cutting to the
  * beat" is current once analysis is done (engine + save).
  */
