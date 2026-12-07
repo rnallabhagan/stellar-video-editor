@@ -32,7 +32,16 @@ export function createBundledFetcher(
     if (!response.ok) {
       throw new MediaError(
         'E_URI_ACCESS',
-        `Couldn’t load a music track (HTTP ${response.status}).`,
+        `Couldn’t load the music track ${url} (HTTP ${response.status}).`,
+      );
+    }
+    // A server without the file often answers with the app's own page.
+    const type = response.headers.get('Content-Type') ?? '';
+    if (type.startsWith('text/')) {
+      response.body?.cancel().catch(() => undefined);
+      throw new MediaError(
+        'E_URI_ACCESS',
+        `${url} is a web page, not a music track: the editor’s assets aren’t served at assetsUrl.`,
       );
     }
     return response.blob();

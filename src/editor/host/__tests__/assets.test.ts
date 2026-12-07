@@ -32,7 +32,7 @@ describe('bundled assets', () => {
   it('fetches a track, and fails with E_URI_ACCESS on HTTP errors', async () => {
     const fetchFn = vi.fn(async (input: RequestInfo | URL) =>
       String(input).endsWith('ok.m4a')
-        ? new Response('music')
+        ? new Response('music', { headers: { 'Content-Type': 'audio/mp4' } })
         : new Response(null, { status: 404 }),
     );
     const fetchBundled = createBundledFetcher('/stellar/', fetchFn);
@@ -42,5 +42,20 @@ describe('bundled assets', () => {
       (e: unknown) => e,
     );
     expect(errorCodeOf(error)).toBe('E_URI_ACCESS');
+  });
+
+  it('refuses a web page served in place of a track (assets not copied)', async () => {
+    const fetchBundled = createBundledFetcher(
+      '/stellar/',
+      async () =>
+        new Response('<!doctype html>', {
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        }),
+    );
+    const error = await fetchBundled('asset:///music/a.m4a').catch(
+      (e: unknown) => e,
+    );
+    expect(errorCodeOf(error)).toBe('E_URI_ACCESS');
+    expect(String(error)).toContain('/stellar/music/a.m4a is a web page');
   });
 });

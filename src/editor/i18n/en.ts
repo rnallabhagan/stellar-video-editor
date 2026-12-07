@@ -479,8 +479,13 @@ export const strings = {
       failedTitle: (height: string): string => `Couldn’t export at ${height}`,
       failedBody: (at: string): string =>
         `This browser’s video encoder stopped at ${at}. Your edit is safe; nothing was lost.`,
-      noEncoder:
-        'This browser can’t encode H.264 video. Try another browser on this device.',
+      noEncoder: (what: string): string =>
+        `${what} Try another browser on this device.`,
+      musicFailed:
+        'The music track couldn’t be loaded. Your edit is safe; nothing was lost.',
+      clipFailed:
+        'One of the clips couldn’t be read. Your edit is safe; nothing was lost.',
+      detail: (message: string): string => `Details: ${message}`,
       stalledBody: (at: string): string =>
         `Export stopped at ${at}: the browser stopped answering for 20 seconds. Your edit is safe; nothing was lost.`,
       try720: 'Try 720p',

@@ -15,6 +15,7 @@
  *              works for TOKEN_USES requests, then gets 401
  * Every /videos/ request is logged; GET /__log reads the log, and
  * POST /__log/reset empties it.
+ * /no-music/ serves the assets, but the app's page in place of the music.
  * POST /__export saves the exported video to e2e/.output/<name>.
  */
 import {
@@ -207,6 +208,13 @@ async function app(req: IncomingMessage, res: ServerResponse): Promise<void> {
     return;
   }
   if (path.startsWith('/videos/')) return serveVideo(req, res, url, 'app');
+  // Assets copied without the music: like many app servers, the missing
+  // file is answered with the app's own page.
+  if (path.startsWith('/no-music/')) {
+    const rest = path.slice('/no-music/'.length);
+    const file = rest.startsWith('music/') ? null : fileIn(DIRS.assets, rest);
+    return sendFile(res, file ?? join(DIRS.fixture, 'index.html'));
+  }
   const [dir, rest] = path.startsWith('/dist/')
     ? [DIRS.dist, path.slice('/dist/'.length)]
     : path.startsWith('/stellar/')

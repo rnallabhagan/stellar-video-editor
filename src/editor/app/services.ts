@@ -8,6 +8,7 @@ import {
   type EditCommands,
 } from 'stellar-core/editing/commands';
 import type { MediaEngine } from 'stellar-core/ports/media';
+import type { EditorError } from '../../errors';
 import type {
   AnalysisCache,
   ProjectRepository,
@@ -145,6 +146,8 @@ export type Services = {
   exportFileName: string | null;
   /** Hands the exported video to the host; null: a download instead. */
   deliverExport: ((result: ExportResult) => Promise<void>) | null;
+  /** Tells the host about a problem the user was shown (its onError). */
+  reportError: (error: EditorError) => void;
   /** Making a video from picked clips (the Making video screen). */
   maker: MakingStoreApi;
   /**
@@ -173,6 +176,7 @@ export function createServices(
     requestVideos?: Services['requestVideos'];
     deliverExport?: Services['deliverExport'];
     exportFileName?: string;
+    reportError?: Services['reportError'];
   } = {},
 ): Services {
   const db = createDbConnection(() =>
@@ -265,6 +269,7 @@ export function createServices(
     chosen: createHostClips(),
     requestVideos: options.requestVideos ?? null,
     deliverExport: options.deliverExport ?? null,
+    reportError: options.reportError ?? (() => undefined),
     exportFileName: options.exportFileName ?? null,
     maker: createVideoMaker({
       media,

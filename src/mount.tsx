@@ -214,6 +214,7 @@ export function createStellarEditor(
     assetsUrl: config.assetsUrl,
     mode: config.editingMode,
     exportFileName: config.fileName,
+    reportError: report,
     deliverExport: options.onExport
       ? async result => {
           await options.onExport?.(result);

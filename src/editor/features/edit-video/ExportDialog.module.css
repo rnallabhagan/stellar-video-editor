@@ -65,6 +65,15 @@
   line-height: 1.45;
 }
 
+/* The technical reason under a failure, for support. */
+.detail {
+  margin-top: var(--space-sm);
+  color: var(--color-text-muted);
+  font: 400 12px/1.4 var(--font-mono);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
 .percent {
   margin-top: var(--space-xl);
   font: 500 44px/1 var(--font-mono);

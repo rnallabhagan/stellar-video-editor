@@ -258,21 +258,28 @@ After `onClose`, remove the editor. With React, unmount it; with plain JavaScrip
 
 Errors are `EditorError` objects with `code`, `message` and, for errors about one video, `inputId`. Use `isEditorError(value)` to check one. Messages never contain URLs or tokens.
 
-| Code                             | Meaning                                                                  |
-| -------------------------------- | ------------------------------------------------------------------------ |
-| `E_UNSUPPORTED_BROWSER`          | The browser lacks WebCodecs (see section 7).                             |
-| `E_NO_FILES`                     | `files` is empty.                                                        |
-| `E_TOO_MANY_FILES`               | More videos than `maxFiles`.                                             |
-| `E_INVALID_INPUT`                | An input is malformed: bad URL, duplicate `id`, a loader without a name… |
-| `E_FILE_TOO_LARGE`               | Over `maxFileSizeBytes`, or longer than `maxDurationSec`.                |
-| `E_URI_ACCESS`                   | A video couldn't be read (HTTP error, network, a loader that failed).    |
-| `E_DECODE`                       | A video is damaged or can't be decoded.                                  |
-| `E_UNSUPPORTED_CODEC`            | The browser can't decode this video's codec.                             |
-| `E_NO_MOMENTS`                   | Nothing usable was found in the videos.                                  |
-| `E_RENDER`, `E_STALLED`, `E_OOM` | A video couldn't be processed while the edit was made.                   |
-| `E_CANCELLED`                    | Loading was cancelled.                                                   |
+| Code                    | Meaning                                                                  |
+| ----------------------- | ------------------------------------------------------------------------ |
+| `E_UNSUPPORTED_BROWSER` | The browser lacks WebCodecs (see section 7).                             |
+| `E_NO_FILES`            | `files` is empty.                                                        |
+| `E_TOO_MANY_FILES`      | More videos than `maxFiles`.                                             |
+| `E_INVALID_INPUT`       | An input is malformed: bad URL, duplicate `id`, a loader without a name… |
+| `E_FILE_TOO_LARGE`      | Over `maxFileSizeBytes`, or longer than `maxDurationSec`.                |
+| `E_URI_ACCESS`          | A video couldn't be read (HTTP error, network, a loader that failed).    |
+| `E_DECODE`              | A video is damaged or can't be decoded.                                  |
+| `E_UNSUPPORTED_CODEC`   | The browser can't decode this video's codec.                             |
+| `E_NO_MOMENTS`          | Nothing usable was found in the videos.                                  |
+| `E_CANCELLED`           | Loading was cancelled.                                                   |
 
-`E_NO_ENCODER` and `E_ASSETS` are reserved and not sent yet. Export failures aren't reported to your app: the editor shows them, and the user can try again or try 720p.
+**Export failures** are shown to the user in the Export dialog, with the technical reason in small print. They're also sent to `onError`, and logged with `console.error`:
+
+- `E_NO_ENCODER`: the browser can't encode H.264 video or AAC audio. Firefox has no AAC encoder.
+- `E_ASSETS`: the music couldn't be loaded from `assetsUrl`. Usually the assets weren't copied, or your server answers a missing file with your app's page.
+- `E_URI_ACCESS`: a clip couldn't be read while exporting.
+- `E_STALLED`: the browser stopped answering for 20 seconds.
+- `E_RENDER`, `E_OOM`: the encoder failed, or ran out of memory.
+
+The editor stays open, so the user can try again.
 
 ## 7. Browser support
 

@@ -2,6 +2,7 @@ import {
   AudioBufferSource,
   BufferTarget,
   CanvasSource,
+  canEncodeAudio,
   canEncodeVideo,
   Mp4OutputFormat,
   Output,
@@ -125,6 +126,18 @@ export async function exportEdit(
     throw new MediaError(
       'E_UNSUPPORTED_CODEC',
       'This browser can’t encode H.264 video.',
+    );
+  }
+  if (
+    !(await canEncodeAudio('aac', {
+      numberOfChannels: 2,
+      sampleRate: 48_000,
+      bitrate: 128_000,
+    }))
+  ) {
+    throw new MediaError(
+      'E_UNSUPPORTED_CODEC',
+      'This browser can’t encode AAC audio.',
     );
   }
   const size = { width, height: h };

@@ -10,7 +10,10 @@ import {
 import { formatDuration } from 'stellar-core/utils/format';
 import { editLengthSec } from 'stellar-core/engine/edit';
 import { outputSize } from 'stellar-core/engine/frame';
-import { errorCodeOf, exportEdit } from 'stellar-media-web';
+import { errorCodeOf, exportEdit, type MediaBlob } from 'stellar-media-web';
+import { EditorError } from '../../../errors';
+import type { EditorErrorCode } from '../../../types';
+import { isBundled } from '../../host/assets';
 import type { ExportResult } from '../../app/services';
 import { useServices } from '../../app/servicesContext';
 import { useLeaveWarning } from '../../platform/useLeaveWarning';
@@ -35,9 +38,9 @@ type State =
   | {
       kind: 'failed';
       at: number;
-      noEncoder: boolean;
-      /** Nothing moved for a while (the watchdog stopped it). */
-      stalled: boolean;
+      why: FailedWhy;
+      /** What went wrong, technically (shown small, for support). */
+      detail: string;
       height: ExportHeight;
     }
   /** The video is made; the host is taking it (its onExport). */
@@ -45,6 +48,30 @@ type State =
   /** The host's onExport failed: the video is kept to try again. */
   | { kind: 'handoffFailed'; result: ExportResult }
   | { kind: 'saved'; name: string; bytes: number };
+
+/**
+ * Why an export failed: no encoder for H.264 or AAC; the watchdog stopped
+ * it; the music or a clip couldn't be read; or the encoder failed.
+ */
+type FailedWhy = 'noEncoder' | 'stalled' | 'music' | 'clip' | 'encoder';
+
+/** The host's error for a failed export. */
+function exportError(why: FailedWhy, error: unknown): EditorError {
+  const message = error instanceof Error ? error.message : String(error);
+  const code: EditorErrorCode =
+    why === 'noEncoder'
+      ? 'E_NO_ENCODER'
+      : why === 'stalled'
+      ? 'E_STALLED'
+      : why === 'music'
+      ? 'E_ASSETS'
+      : why === 'clip'
+      ? 'E_URI_ACCESS'
+      : errorCodeOf(error) === 'E_OOM'
+      ? 'E_OOM'
+      : 'E_RENDER';
+  return new EditorError(code, `Export failed: ${message}`, { cause: error });
+}
 
 /** Without a host to take the video: a download (for trying the editor alone). */
 function download(result: ExportResult): void {
@@ -84,7 +111,8 @@ export function ExportDialog({
   /** The host has the video: the editor is done. */
   onDone: () => void;
 }): ReactElement {
-  const { resolveMediaFile, deliverExport, exportFileName } = useServices();
+  const { resolveMediaFile, deliverExport, exportFileName, reportError } =
+    useServices();
   const ids = useId();
   const [name, setName] = useState(exportFileName ?? title);
   const [state, setState] = useState<State>({ kind: 'settings' });
@@ -137,12 +165,19 @@ export function ExportDialog({
     const startedAt = clockNow();
     setState({ kind: 'saving', progress: 0, startedAt, editSec: 0 });
     let reached = 0;
+    // Which file couldn't be read, if one couldn't: the music or a clip.
+    let unread: 'music' | 'clip' | null = null;
+    const resolveFile = (uri: string): Promise<MediaBlob> =>
+      resolveMediaFile(uri).catch((error: unknown) => {
+        unread ??= isBundled(uri) ? 'music' : 'clip';
+        throw error;
+      });
     try {
       // In memory: the host gets one Blob.
       const blob = await exportEdit(forNative(timeline, signals), {
         height: at,
         fps: rate,
-        resolveFile: resolveMediaFile,
+        resolveFile,
         signal: controller.signal,
         onProgress: p => {
           reached = p.editSec;
@@ -164,13 +199,18 @@ export function ExportDialog({
         setState({ kind: 'settings' });
         return;
       }
-      setState({
-        kind: 'failed',
-        at: reached,
-        height: at,
-        noEncoder: errorCodeOf(error) === 'E_UNSUPPORTED_CODEC',
-        stalled: errorCodeOf(error) === 'E_TIMEOUT',
-      });
+      const code = errorCodeOf(error);
+      const why: FailedWhy =
+        code === 'E_UNSUPPORTED_CODEC'
+          ? 'noEncoder'
+          : code === 'E_TIMEOUT'
+          ? 'stalled'
+          : unread ?? 'encoder';
+      const detail = error instanceof Error ? error.message : String(error);
+      // For the host's developers: the real error, with its stack.
+      console.error('[stellar-video-editor] Export failed:', error);
+      reportError(exportError(why, error));
+      setState({ kind: 'failed', at: reached, height: at, why, detail });
     } finally {
       abort.current = null;
     }
@@ -277,14 +317,22 @@ export function ExportDialog({
               {t.failedTitle(heightText(state.height))}
             </p>
             <p className={styles.note}>
-              {state.noEncoder
-                ? t.noEncoder
-                : state.stalled
+              {state.why === 'noEncoder'
+                ? t.noEncoder(state.detail)
+                : state.why === 'stalled'
                 ? t.stalledBody(formatDuration(state.at))
+                : state.why === 'music'
+                ? t.musicFailed
+                : state.why === 'clip'
+                ? t.clipFailed
                 : t.failedBody(formatDuration(state.at))}
             </p>
+            {state.why !== 'noEncoder' ? (
+              <p className={styles.detail}>{t.detail(state.detail)}</p>
+            ) : null}
             <div className="dialog-actions">
-              {state.height > 720 && !state.noEncoder ? (
+              {state.height > 720 &&
+              (state.why === 'encoder' || state.why === 'stalled') ? (
                 <Button onClick={() => void save(720)}>{t.try720}</Button>
               ) : null}
               <Button variant="primary" onClick={() => void save(state.height)}>

@@ -226,4 +226,26 @@ test.describe('other inputs', () => {
     expect(urls.every(url => url.startsWith('blob:'))).toBe(true);
     expect(problems).toEqual([]);
   });
+
+  test('assets served without the music: export says so and tells the host', async ({
+    page,
+  }) => {
+    await mount(page, [files[0], files[1]], { assetsUrl: '/no-music/' });
+    await editorReady(page);
+    await page.evaluate(() => window.harness.editor?.export());
+    const dialog = page.getByRole('dialog', { name: 'Export' });
+    await dialog.getByRole('button', { name: 'Export', exact: true }).click();
+    await expect(
+      dialog.getByText('The music track couldn’t be loaded.', { exact: false }),
+    ).toBeVisible({ timeout: 60_000 });
+    await expect(
+      dialog.getByText(/is a web page, not a music track/),
+    ).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Try 720p' })).toHaveCount(
+      0,
+    );
+    const reported = await errors(page);
+    expect(reported).toHaveLength(1);
+    expect(reported[0].code).toBe('E_ASSETS');
+  });
 });
