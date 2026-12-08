@@ -8,7 +8,7 @@ import {
   type CloseEvent,
 } from './editor/app/view';
 import { loadEditorFonts } from './editor/host/fonts';
-import { runHostPick } from './editor/host/hostPick';
+import { runHostPick, startAdding } from './editor/host/hostPick';
 import {
   readInput,
   resolveLimits,
@@ -393,6 +393,10 @@ export function createStellarEditor(
               return null;
             })) ?? [];
           if (more.length === 0 || destroyed) return [];
+          // From here until they've joined the edit, the editor is covered
+          // (Adding N clips…): the host's files are read, then analysed.
+          // The editor ends it (useAddVideos).
+          startAdding(services.hostPick, more.length);
           let batch: HostInput[];
           try {
             batch = validateInputs(more, { ...limits, maxFiles: maxCount });

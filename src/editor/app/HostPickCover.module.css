@@ -20,3 +20,51 @@
 .under {
   display: contents;
 }
+
+/* Attaching picked clips: a spinner, Adding N clips…, a bar of how many
+ * have joined. */
+.spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid color-mix(in srgb, var(--color-text) 20%, transparent);
+  border-top-color: var(--color-accent-fg);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.title {
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.bar {
+  width: min(280px, 70%);
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--color-fill);
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent-fg);
+  transition: width 0.3s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+
+  .bar > span {
+    transition: none;
+  }
+}

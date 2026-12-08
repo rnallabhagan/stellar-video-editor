@@ -300,9 +300,17 @@ test.describe('the host’s own picker', () => {
       ]),
     );
     await expect(waiting).toBeHidden();
+    // Then covered until it has joined the edit: nothing can be pressed.
+    const adding = page.getByRole('progressbar', {
+      name: 'Clips added so far',
+    });
+    await expect(adding).toBeVisible();
+    await expect(page.locator('[inert]')).toHaveCount(1);
     await expect(page.getByText('1 clip added.')).toBeVisible({
       timeout: 60_000,
     });
+    await expect(adding).toBeHidden();
+    await expect(page.locator('[inert]')).toHaveCount(0);
 
     // The next pick knows what the edit holds; Escape cancels it.
     await addClips.click();

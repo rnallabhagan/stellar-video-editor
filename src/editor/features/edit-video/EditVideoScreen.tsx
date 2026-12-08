@@ -114,6 +114,7 @@ import page from '../../ui/page.module.css';
 import { useToast } from '../../ui/Toast';
 import { TopBar } from '../../ui/TopBar';
 import { clipTitle } from '../making-video/makingRows';
+import { addingProgress } from '../../host/hostPick';
 import { useAddVideos } from '../../host/useAddVideos';
 import { ClipBin, type BinSource } from './ClipBin';
 import { ClipPanel, type ClipPanelInfo, type ClipTab } from './ClipPanel';
@@ -980,7 +981,11 @@ export function EditVideoScreen(): ReactElement {
   };
 
   // Add clips: +, ⌘O. The host hands the videos over (onRequestFiles).
-  const addUris = (uris: string[]): void => {
+  /** Adds videos to the edit; settles once each has joined or failed. */
+  const addUris = async (
+    uris: string[],
+    onRead?: (done: number, total: number) => void,
+  ): Promise<void> => {
     if (uris.length === 0) return;
     // The same file picked again has the same uri (mediaLibrary).
     const same = uris.filter(
@@ -991,7 +996,7 @@ export function EditVideoScreen(): ReactElement {
       return;
     }
     // Placeholders show on the timeline at once (services.pending).
-    adder.addVideos(uris).then(
+    await adder.addVideos(uris, onRead).then(
       r =>
         showToast(
           (r.added === 0
@@ -1003,7 +1008,12 @@ export function EditVideoScreen(): ReactElement {
       () => showToast(t.adding.failed),
     );
   };
-  const addVideos = useAddVideos(videos => addUris(videos.map(v => v.uri)));
+  const addVideos = useAddVideos(videos =>
+    addUris(
+      videos.map(v => v.uri),
+      (done, total) => addingProgress(services.hostPick, done, total),
+    ),
+  );
   const addPart = (uri: string, at: number): void => {
     const placed = adder.addPartAt(uri, at);
     if (placed === null) showToast(t.adding.noPart);

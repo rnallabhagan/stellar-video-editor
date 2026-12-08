@@ -119,6 +119,9 @@ export const strings = {
       busy: (n: number): string => `Adding ${n} ${n === 1 ? 'clip' : 'clips'}…`,
       reading: (done: number, total: number): string =>
         `Reading ${done} of ${total}…`,
+      progressLabel: 'Clips added so far',
+      progress: (done: number, total: number): string =>
+        `${done} of ${total} ready`,
       added: (n: number): string => `${n} ${n === 1 ? 'clip' : 'clips'} added.`,
       unreadable: (n: number): string => ` ${n} couldn’t be read.`,
       noneAdded: 'Nothing new to add from those videos.',
