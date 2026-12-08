@@ -7,6 +7,7 @@
   min-height: 0;
 }
 
+.timeline[hidden],
 .tools[hidden] {
   display: none;
 }
@@ -261,8 +262,10 @@
   background-repeat: repeat-x;
   background-size: auto 100%;
   cursor: grab;
-  touch-action: none;
+  /* A finger swipes the timeline along; a long press lifts the clip. */
+  touch-action: pan-x;
   user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .clip:focus-visible {
@@ -452,10 +455,52 @@
   }
 }
 
-/* Narrow: no timeline. */
+/* Phone: no track heads (their switches are in Video settings), a short
+ * tool row (Transition, the tempo, Fit), the lanes swipe sideways and two
+ * fingers zoom them. */
 @container (max-width: 719px) {
   .timeline {
+    height: var(--phone-timeline, auto);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .tools {
+    gap: var(--space-xs);
+    height: 48px;
+    padding: 0 var(--space-sm);
+  }
+
+  .tools .snap,
+  .tools .round,
+  .zoom {
     display: none;
+  }
+
+  .tempo {
+    margin-right: 0;
+    font-size: 13px;
+  }
+
+  .tool {
+    height: 40px;
+    font-size: 14px;
+  }
+
+  .fit {
+    height: 40px;
+  }
+
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .heads {
+    display: none;
+  }
+
+  .scroller {
+    touch-action: pan-x;
+    overscroll-behavior-x: contain;
   }
 }
 

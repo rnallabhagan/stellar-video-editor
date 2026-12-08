@@ -145,7 +145,30 @@
   background: var(--color-viewer-bg);
 }
 
+/* Phone: a tighter frame and transport (play 48, still a big target). */
 @container (max-width: 719px) {
+  .stage {
+    padding: var(--space-sm) var(--space-md) 0;
+  }
+
+  .frame {
+    border-radius: 18px;
+  }
+
+  .transport {
+    gap: var(--space-sm);
+    padding: var(--space-xs) var(--space-md) var(--space-sm);
+  }
+
+  .play {
+    width: 48px;
+    height: 48px;
+  }
+
+  .time {
+    font-size: 13px;
+  }
+
   .keys {
     display: none;
   }

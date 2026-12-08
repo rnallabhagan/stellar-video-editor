@@ -367,16 +367,83 @@
   }
 }
 
-@container (max-width: 720px) {
+/* Phone: one column that scrolls as a page. The part playing and its
+ * Keep / Drop first, Update edit pinned at the bottom (clear of the home
+ * indicator), then the videos. No key hints: fingers, not keys. */
+@container (max-width: 719px) {
   .screen {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto;
     grid-template-areas:
       'top'
       'detail'
-      'list';
+      'list'
+      'foot';
     height: auto;
     min-height: 100cqh;
     overflow: visible;
+  }
+
+  .detail {
+    border-left: 0;
+  }
+
+  .viewer {
+    height: min(38cqh, 340px);
+    min-height: 180px;
+    padding: var(--space-sm) var(--space-md);
+  }
+
+  .frame {
+    border-radius: 18px;
+  }
+
+  .play {
+    width: 48px;
+    height: 48px;
+  }
+
+  .info {
+    flex: none;
+    overflow: visible;
+    padding: var(--space-md) var(--space-lg) 0;
+    background: var(--color-surface);
+  }
+
+  .keepDrop {
+    display: flex;
+  }
+
+  .choice {
+    flex: 1;
+    justify-content: center;
+    height: 44px;
+    padding: 0 var(--space-lg);
+  }
+
+  .choice kbd,
+  .keys {
+    display: none;
+  }
+
+  .other {
+    justify-content: center;
+    width: 100%;
+    height: 44px;
+    margin-bottom: var(--space-md);
+  }
+
+  .foot {
+    grid-area: foot;
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    padding: var(--space-sm) var(--space-lg)
+      max(var(--space-md), env(safe-area-inset-bottom));
+    background: var(--color-surface);
+  }
+
+  .list {
+    padding: var(--space-md) var(--space-lg) var(--space-xl);
   }
 }

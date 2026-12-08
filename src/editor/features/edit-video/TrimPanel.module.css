@@ -113,3 +113,12 @@
   justify-content: flex-end;
   gap: var(--space-sm);
 }
+
+/* Phone: the strip above says which clip; the keyboard help doesn't
+ * apply to fingers. Title, any best-part answer, then Cancel / Done. */
+@container (max-width: 719px) {
+  .head,
+  .block {
+    display: none;
+  }
+}

@@ -107,33 +107,53 @@
   }
 }
 
-/* Narrow (below 720): no timeline; watch and change the settings, with a
- * plain note saying why. */
-@container (max-width: 719px) {
-  .editor {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 60dvh auto auto;
-    grid-template-areas:
-      'top'
-      'viewer'
-      'note'
-      'inspector';
-    height: auto;
-    min-height: 100cqh;
-    overflow: visible;
-    align-content: start;
-  }
+/* Phone (below 720, data-phone): the picture, the timeline, then the
+ * dock: the tool bar, or a panel (a tool, Trim, Speed, a transition,
+ * Video settings, a clip's More). A panel takes the timeline's room,
+ * except Trim and Speed, whose strip and curve are there. */
+.editor[data-phone] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'top'
+    'viewer'
+    'timeline'
+    'dock';
+}
 
-  .inspector {
-    display: none;
-    border-left: 0;
-  }
+.editor[data-phone][data-mode='trim'],
+.editor[data-phone][data-mode='speed'] {
+  /* The timeline's height on a phone (Timeline.module.css reads it); else
+   * its lanes' own. */
+  --phone-timeline: 236px;
+}
 
-  .editor[data-settings='open'] .inspector {
-    display: block;
-  }
+.editor[data-phone] .inspector {
+  display: none;
+  grid-area: dock;
+  height: min(56cqh, 520px);
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--color-border);
+  border-left: 0;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  overflow: hidden;
+}
 
-  .timelineSkeleton {
-    display: none;
-  }
+.editor[data-phone='panel'] .inspector {
+  display: block;
+}
+
+/* Trim's panel is its title, the best-part answer and Cancel / Keep. */
+.editor[data-phone][data-mode='trim'] .inspector {
+  height: auto;
+  max-height: 30cqh;
+  overflow-y: auto;
+}
+
+.editor[data-phone][data-mode='speed'] .inspector {
+  height: min(36cqh, 340px);
+}
+
+.editor[data-phone] .timelineSkeleton {
+  height: var(--phone-timeline, 250px);
 }

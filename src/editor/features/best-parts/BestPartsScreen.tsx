@@ -7,7 +7,7 @@ import {
   type CSSProperties,
   type ReactElement,
 } from 'react';
-import { useKeyTarget } from '../../app/frame';
+import { useKeyTarget, usePhone } from '../../app/frame';
 import { editIdOf, useView, useViewActions } from '../../app/view';
 import { getTrack } from 'stellar-core/catalog/music/tracks';
 import {
@@ -74,6 +74,7 @@ type Drafting = {
  * editor; leaving another way changes nothing.
  */
 export function BestPartsScreen(): ReactElement {
+  const phone = usePhone();
   const view = useView();
   const id = editIdOf(view);
   const viewActions = useViewActions();
@@ -376,6 +377,148 @@ export function BestPartsScreen(): ReactElement {
       ? chips.map(c => t.why[c]).join(' ')
       : t.noReasons;
 
+  // Phone: the part and its Keep / Drop first, then the videos, with
+  // Update edit pinned to the bottom of the page.
+  const foot = (
+    <footer className={styles.foot}>
+      <div>
+        <p className={styles.count}>
+          <span className={styles.mono}>{draft?.clips.length ?? 0}</span>{' '}
+          {t.count(draft?.clips.length ?? 0)} ·{' '}
+          <span className={styles.mono}>
+            {formatDuration(editLengthSec(draft?.clips ?? []))}
+          </span>
+        </p>
+        <p className={styles.hint}>{t.footerHint}</p>
+      </div>
+      <Button variant="primary" onClick={update} disabled={!draft}>
+        {t.update}
+      </Button>
+    </footer>
+  );
+  const list = (
+    <main className={styles.list} aria-label={t.list}>
+      <p className={styles.intro}>{t.intro}</p>
+      {!draft ? (
+        <p className={styles.intro} role="status">
+          {strings.edit.opening(open.title)}
+        </p>
+      ) : (
+        sources.map(source => (
+          <PartCard
+            key={source.uri}
+            source={source}
+            name={nameOf(source.uri)}
+            stills={Array.from({ length: PART_FRAMES }, (_, i) =>
+              stills.srcOf(
+                stillRequests[sources.indexOf(source) * PART_FRAMES + i],
+              ),
+            )}
+            selected={draft.selected}
+            onSelect={select}
+          />
+        ))
+      )}
+    </main>
+  );
+  const detail = (
+    <aside className={styles.detail} aria-label={heading}>
+      <div className={`theme-viewer ${styles.viewer}`}>
+        <div className={styles.frame}>
+          <div ref={host} className={styles.canvas} />
+          {part && !player.playing ? (
+            <div className={styles.paused}>
+              <button
+                type="button"
+                className={styles.play}
+                aria-label={strings.edit.viewer.play}
+                aria-keyshortcuts="Space"
+                disabled={player.status !== 'ready'}
+                onClick={player.toggle}
+              >
+                <Icon name="play" size={18} />
+              </button>
+              <span className={styles.range}>
+                {t.range(clockText(part.inSec), clockText(part.outSec))}
+              </span>
+            </div>
+          ) : part ? (
+            <button
+              type="button"
+              className={styles.pauseArea}
+              aria-label={strings.edit.viewer.pause}
+              onClick={player.toggle}
+            />
+          ) : null}
+        </div>
+      </div>
+
+      {part && draft ? (
+        <div className={styles.info}>
+          <p className={styles.kicker}>
+            {keptPart >= 0
+              ? t.part(keptPart + 1, nameOf(part.uri))
+              : t.leftOutOf(nameOf(part.uri))}
+          </p>
+          <h2 className={styles.heading}>{heading}</h2>
+          {chips.length > 0 ? (
+            <ul className={styles.chips}>
+              {chips.map(c => (
+                <li key={c} className={styles.chip}>
+                  <Icon name={CHIP_ICON[c]} size={16} />
+                  {t.chips[c]}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <p className={styles.why}>{why}</p>
+          <div
+            className={styles.keepDrop}
+            role="radiogroup"
+            aria-label={t.keepOrDrop}
+          >
+            <button
+              type="button"
+              role="radio"
+              aria-checked={keptPart >= 0}
+              aria-keyshortcuts="Enter"
+              className={styles.choice}
+              onClick={keep}
+            >
+              {t.keep}
+              <kbd aria-hidden="true">↵</kbd>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={keptPart < 0}
+              aria-keyshortcuts="Backspace"
+              className={styles.choice}
+              onClick={drop}
+            >
+              {t.drop}
+              <kbd aria-hidden="true">⌫</kbd>
+            </button>
+          </div>
+          <button
+            type="button"
+            className={styles.other}
+            aria-keyshortcuts="A"
+            onClick={another}
+          >
+            <Icon name="swap" size={18} />
+            {t.other}
+          </button>
+          <p className={styles.keys}>{t.keys}</p>
+        </div>
+      ) : (
+        <div className={styles.info} />
+      )}
+
+      {phone ? null : foot}
+    </aside>
+  );
+
   return (
     <div
       className={styles.screen}
@@ -403,139 +546,18 @@ export function BestPartsScreen(): ReactElement {
         onExport={() => undefined}
       />
 
-      <main className={styles.list} aria-label={t.list}>
-        <p className={styles.intro}>{t.intro}</p>
-        {!draft ? (
-          <p className={styles.intro} role="status">
-            {strings.edit.opening(open.title)}
-          </p>
-        ) : (
-          sources.map(source => (
-            <PartCard
-              key={source.uri}
-              source={source}
-              name={nameOf(source.uri)}
-              stills={Array.from({ length: PART_FRAMES }, (_, i) =>
-                stills.srcOf(
-                  stillRequests[sources.indexOf(source) * PART_FRAMES + i],
-                ),
-              )}
-              selected={draft.selected}
-              onSelect={select}
-            />
-          ))
-        )}
-      </main>
-
-      <aside className={styles.detail} aria-label={heading}>
-        <div className={`theme-viewer ${styles.viewer}`}>
-          <div className={styles.frame}>
-            <div ref={host} className={styles.canvas} />
-            {part && !player.playing ? (
-              <div className={styles.paused}>
-                <button
-                  type="button"
-                  className={styles.play}
-                  aria-label={strings.edit.viewer.play}
-                  aria-keyshortcuts="Space"
-                  disabled={player.status !== 'ready'}
-                  onClick={player.toggle}
-                >
-                  <Icon name="play" size={18} />
-                </button>
-                <span className={styles.range}>
-                  {t.range(clockText(part.inSec), clockText(part.outSec))}
-                </span>
-              </div>
-            ) : part ? (
-              <button
-                type="button"
-                className={styles.pauseArea}
-                aria-label={strings.edit.viewer.pause}
-                onClick={player.toggle}
-              />
-            ) : null}
-          </div>
-        </div>
-
-        {part && draft ? (
-          <div className={styles.info}>
-            <p className={styles.kicker}>
-              {keptPart >= 0
-                ? t.part(keptPart + 1, nameOf(part.uri))
-                : t.leftOutOf(nameOf(part.uri))}
-            </p>
-            <h2 className={styles.heading}>{heading}</h2>
-            {chips.length > 0 ? (
-              <ul className={styles.chips}>
-                {chips.map(c => (
-                  <li key={c} className={styles.chip}>
-                    <Icon name={CHIP_ICON[c]} size={16} />
-                    {t.chips[c]}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            <p className={styles.why}>{why}</p>
-            <div
-              className={styles.keepDrop}
-              role="radiogroup"
-              aria-label={t.keepOrDrop}
-            >
-              <button
-                type="button"
-                role="radio"
-                aria-checked={keptPart >= 0}
-                aria-keyshortcuts="Enter"
-                className={styles.choice}
-                onClick={keep}
-              >
-                {t.keep}
-                <kbd aria-hidden="true">↵</kbd>
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={keptPart < 0}
-                aria-keyshortcuts="Backspace"
-                className={styles.choice}
-                onClick={drop}
-              >
-                {t.drop}
-                <kbd aria-hidden="true">⌫</kbd>
-              </button>
-            </div>
-            <button
-              type="button"
-              className={styles.other}
-              aria-keyshortcuts="A"
-              onClick={another}
-            >
-              <Icon name="swap" size={18} />
-              {t.other}
-            </button>
-            <p className={styles.keys}>{t.keys}</p>
-          </div>
-        ) : (
-          <div className={styles.info} />
-        )}
-
-        <footer className={styles.foot}>
-          <div>
-            <p className={styles.count}>
-              <span className={styles.mono}>{draft?.clips.length ?? 0}</span>{' '}
-              {t.count(draft?.clips.length ?? 0)} ·{' '}
-              <span className={styles.mono}>
-                {formatDuration(editLengthSec(draft?.clips ?? []))}
-              </span>
-            </p>
-            <p className={styles.hint}>{t.footerHint}</p>
-          </div>
-          <Button variant="primary" onClick={update} disabled={!draft}>
-            {t.update}
-          </Button>
-        </footer>
-      </aside>
+      {phone ? (
+        <>
+          {detail}
+          {list}
+          {foot}
+        </>
+      ) : (
+        <>
+          {list}
+          {detail}
+        </>
+      )}
       {toast}
     </div>
   );

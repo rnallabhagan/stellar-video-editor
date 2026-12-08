@@ -90,8 +90,24 @@ export const strings = {
     openFailedBody:
       'The browser’s storage didn’t answer. Reload the page to try again.',
     backHome: 'Back to Home',
-    narrow:
-      'Editing clips needs a wider window (720 px or more). Here you can watch the video and change its settings.',
+    phone: {
+      editTools: 'Edit tools',
+      clipTools: 'Clip tools',
+      addClips: 'Add clips',
+      music: 'Music',
+      style: 'Style',
+      text: 'Text',
+      filters: 'Filters',
+      trim: 'Trim',
+      split: 'Split',
+      speed: 'Speed',
+      bestPart: 'Best part',
+      effects: 'Effects',
+      transition: 'Transition',
+      more: 'More',
+      deleteClip: 'Delete clip',
+      done: 'Done',
+    },
     settingsChip: (size: string, length: string): string =>
       `Video settings: ${size}, ${length}`,
     undo: 'Undo',

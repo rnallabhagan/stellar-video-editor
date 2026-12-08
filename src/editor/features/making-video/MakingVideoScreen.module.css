@@ -408,12 +408,28 @@
   .actions {
     position: sticky;
     bottom: 0;
-    padding: var(--space-md) 0;
+    padding: var(--space-md) 0 max(var(--space-md), env(safe-area-inset-bottom));
     background: var(--color-bg);
   }
 
   .cancel {
     width: 100%;
+  }
+}
+
+/* Phone: clear of the notch, a slightly smaller number. */
+@container (max-width: 719px) {
+  .page {
+    padding: max(var(--space-lg), env(safe-area-inset-top)) var(--space-lg)
+      var(--space-lg);
+  }
+
+  .percent {
+    font-size: 76px;
+  }
+
+  .title {
+    font-size: 26px;
   }
 }
 

@@ -161,7 +161,7 @@
   cursor: default;
 }
 
-@container (max-width: 720px) {
+@container (max-width: 719px) {
   .hint {
     display: none;
   }

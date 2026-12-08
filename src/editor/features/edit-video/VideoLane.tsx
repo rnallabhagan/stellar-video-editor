@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -27,6 +28,13 @@ const CLIP_GAP = 3;
 const LABEL_MIN_PX = 84;
 /** A press that moves less than this is a click, not a drag. */
 const DRAG_START_PX = 5;
+/**
+ * A finger held this long on a clip lifts it (to move it); a finger that
+ * moves sooner scrolls the timeline instead.
+ */
+export const LONG_PRESS_MS = 400;
+/** A finger moving this far before the long press is a scroll. */
+const TOUCH_SLOP_PX = 8;
 
 export type ClipBlockView = {
   still: string | null | undefined;
@@ -46,13 +54,17 @@ type Drag = {
   /** The lifted block's left edge, and the gap it would land in. */
   x: number;
   slot: number;
+  /** A finger: it moves the clip only after a long press (armed). */
+  touch: boolean;
+  armed: boolean;
 };
 
 /**
  * The Video lane's clips: a listbox (Tab in, ← → move, Enter
  * picks, ⌥ ← → moves the clip). Click picks a clip, right-click (or the
  * menu key) opens its menu, dragging lifts it and a garnet line shows
- * where it will land.
+ * where it will land. With a finger: a tap picks, a swipe scrolls, a long
+ * press lifts the clip to move it.
  */
 export function VideoLane({
   clips,
@@ -111,24 +123,78 @@ export function VideoLane({
   const laneX = (clientX: number): number =>
     clientX - (lane.current?.getBoundingClientRect().left ?? 0);
 
+  // A finger's long press: the timer that arms it, and (once armed) the
+  // page must not scroll under the lifted clip.
+  const press = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const armed = useRef(false);
+  const stopPress = (): void => {
+    if (press.current) clearTimeout(press.current);
+    press.current = null;
+  };
+  useEffect(() => {
+    armed.current = drag?.armed === true;
+  }, [drag]);
+  useEffect(() => {
+    const el = lane.current;
+    if (!el) return;
+    const hold = (event: TouchEvent): void => {
+      if (armed.current) event.preventDefault();
+    };
+    el.addEventListener('touchmove', hold, { passive: false });
+    return () => {
+      el.removeEventListener('touchmove', hold);
+      stopPress();
+    };
+  }, []);
+
   const onDown = (event: PointerEvent<HTMLDivElement>, i: number): void => {
     if (event.button !== 0) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
+    const touch = event.pointerType === 'touch';
+    const block = event.currentTarget;
+    const pointerId = event.pointerId;
+    // A mouse or pen takes the pointer at once; a finger only once its
+    // long press lifts the clip (until then the timeline may scroll).
+    if (!touch) block.setPointerCapture(pointerId);
     const x = laneX(event.clientX);
     setDrag({
       from: i,
-      pointerId: event.pointerId,
+      pointerId,
       startX: x,
       grabX: x - xOf(starts[i], px),
       moving: false,
       x: xOf(starts[i], px),
       slot: i,
+      touch,
+      armed: false,
     });
+    stopPress();
+    if (touch) {
+      press.current = setTimeout(() => {
+        press.current = null;
+        armed.current = true;
+        try {
+          block.setPointerCapture(pointerId);
+        } catch {
+          // The finger already lifted.
+        }
+        setDrag(d =>
+          d && d.pointerId === pointerId ? { ...d, armed: true } : d,
+        );
+      }, LONG_PRESS_MS);
+    }
   };
 
   const onMovePointer = (event: PointerEvent<HTMLDivElement>): void => {
     if (!drag || event.pointerId !== drag.pointerId) return;
     const x = laneX(event.clientX);
+    if (drag.touch && !drag.armed) {
+      // Moved before the long press: a scroll, not a pick or a move.
+      if (Math.abs(x - drag.startX) >= TOUCH_SLOP_PX) {
+        stopPress();
+        setDrag(null);
+      }
+      return;
+    }
     if (!drag.moving && Math.abs(x - drag.startX) < DRAG_START_PX) return;
     const left = x - drag.grabX;
     const width = (starts[drag.from + 1] - starts[drag.from]) * px;
@@ -143,6 +209,8 @@ export function VideoLane({
 
   const onUp = (event: PointerEvent<HTMLDivElement>): void => {
     if (!drag || event.pointerId !== drag.pointerId) return;
+    stopPress();
+    armed.current = false;
     setDrag(null);
     if (!drag.moving) {
       onSelect(drag.from);
@@ -188,7 +256,15 @@ export function VideoLane({
 
   const onContext = (event: MouseEvent<HTMLDivElement>, i: number): void => {
     event.preventDefault();
+    // A finger's long press moves the clip; its tools are in the toolbar.
+    if (drag?.touch) return;
     onMenu(i, { x: event.clientX, y: event.clientY });
+  };
+
+  const letGo = (): void => {
+    stopPress();
+    armed.current = false;
+    setDrag(null);
   };
 
   return (
@@ -235,7 +311,9 @@ export function VideoLane({
             tabIndex={i === focusable ? 0 : -1}
             className={styles.clip}
             data-selected={selected === i ? 'true' : undefined}
-            data-lifted={lifted ? 'true' : undefined}
+            data-lifted={
+              lifted || (drag?.armed && drag.from === i) ? 'true' : undefined
+            }
             style={{
               left: lifted && drag ? drag.x : left,
               width,
@@ -244,8 +322,8 @@ export function VideoLane({
             onPointerDown={e => onDown(e, i)}
             onPointerMove={onMovePointer}
             onPointerUp={onUp}
-            onPointerCancel={() => setDrag(null)}
-            onLostPointerCapture={() => setDrag(null)}
+            onPointerCancel={letGo}
+            onLostPointerCapture={letGo}
             onContextMenu={e => onContext(e, i)}
             onKeyDown={e => onKey(e, i)}
             onFocus={() => setFocus(i)}

@@ -145,6 +145,21 @@ editor.destroy(); // always call this when you remove the editor
 
 The editor runs inside its own shadow root. Your page's styles don't reach it, and it doesn't change your page: no global styles, no changes to `<html>`, `<body>`, the title or the URL.
 
+### Phones and narrow spaces
+
+When the editor's own element is narrower than 720 px, it switches to its touch layout: the picture, a swipeable timeline (a long press moves a clip, two fingers zoom it), and a tool bar at the bottom whose tools open in the space below the picture. The editor's width decides this, not the window's, so a narrow side panel on a desktop also gets the touch layout.
+
+On a phone, the host page must have a viewport tag, or the browser lays the page out 980 px wide and the editor shows its desktop layout:
+
+```html
+<meta
+  name="viewport"
+  content="width=device-width, initial-scale=1, viewport-fit=cover"
+/>
+```
+
+`viewport-fit=cover` lets the editor keep its bars clear of the notch and the home indicator when it fills the screen.
+
 ## 4. Videos in: `files`
 
 Pass 1 to 20 videos. Each one can be any of these:

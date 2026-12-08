@@ -7,7 +7,7 @@ import {
   type CSSProperties,
   type ReactElement,
 } from 'react';
-import { useKeyTarget } from '../../app/frame';
+import { useKeyTarget, usePhone } from '../../app/frame';
 import {
   editIdOf,
   useExportAsked,
@@ -157,7 +157,7 @@ import {
   shortcutOf,
   type EditorAction,
 } from './editorKeys';
-import { NarrowStrip } from './NarrowStrip';
+import { PhoneClipHead, PhoneToolbar, type PhoneTool } from './PhoneToolbar';
 import { ProjectPanel } from './ProjectPanel';
 import { ResizeHandle } from './ResizeHandle';
 import {
@@ -299,7 +299,11 @@ export function EditVideoScreen(): ReactElement {
   const limits = useMemo(() => services.media.getEncoderLimits(), [services]);
   const [sizeAsk, setSizeAsk] = useState(0);
   /** Narrow window: the Video settings are shown under the strip. */
+  // Phone: Video settings show in the dock (the chip or Style opens them),
+  // and a picked clip's More shows its Clip panel there.
+  const phone = usePhone();
   const [narrowSettings, setNarrowSettings] = useState(false);
+  const [clipMore, setClipMore] = useState(false);
   // Trim (phone Trim, owner 2026-12-02): a draft of the whole edit while
   // every part of one video is shaped; Done keeps it as one Undo step.
   const [trim, setTrim] = useState<{
@@ -1403,6 +1407,9 @@ export function EditVideoScreen(): ReactElement {
   ) : null;
 
   const selectedClip = selected === null ? null : clips[selected];
+  // A picked clip closes the settings; letting it go closes its More.
+  if (selected !== null && narrowSettings) setNarrowSettings(false);
+  if (selected === null && clipMore) setClipMore(false);
   /** The clip's upright source size (its turn applied), or null when unknown. */
   function sourceSizeOf(
     clip: TimelineClip,
@@ -1506,6 +1513,7 @@ export function EditVideoScreen(): ReactElement {
         onDone={() => {
           if (tool) setTool(null);
           setSelectedId(null);
+          setClipMore(false);
         }}
         onSplit={split}
         onCut={long ? cut : undefined}
@@ -1588,6 +1596,123 @@ export function EditVideoScreen(): ReactElement {
     ? `${track.title} · ${track.credit.artist}`
     : track.title;
 
+  // Phone: the dock under the picture holds a panel (a tool, Trim, Speed,
+  // a transition, Video settings, a clip's More) or else the tool bar.
+  const phonePanel =
+    tool !== null ||
+    speedOpen ||
+    cutIndex !== null ||
+    trim !== null ||
+    (selected === null ? narrowSettings : clipMore);
+  const phoneTools = ((): ReactElement | null => {
+    if (!phone || phonePanel || !timeline) return null;
+    const p = t.phone;
+    if (selectedClip && selected !== null && clipInfo) {
+      const index = selected;
+      const tools: PhoneTool[] = [
+        {
+          id: 'trim',
+          label: p.trim,
+          icon: 'trim',
+          onSelect: () => openTrim(index, false),
+        },
+        { id: 'split', label: p.split, icon: 'split', onSelect: split },
+        {
+          id: 'speed',
+          label: p.speed,
+          icon: 'gauge',
+          onSelect: () => openSpeed(index),
+        },
+        {
+          id: 'parts',
+          label: p.bestPart,
+          icon: 'swap',
+          onSelect: () => openBestParts(index),
+        },
+        {
+          id: 'filters',
+          label: p.filters,
+          icon: 'filter',
+          onSelect: () => {
+            setLookSection('filters');
+            openClipTool('look', index);
+          },
+        },
+        {
+          id: 'effects',
+          label: p.effects,
+          icon: 'sparkle',
+          onSelect: () => openClipTool('effects', index),
+        },
+        {
+          id: 'transition',
+          label: p.transition,
+          icon: 'transition',
+          disabled: clips.length < 2,
+          onSelect: () => changeClipTab('transition'),
+        },
+        {
+          id: 'more',
+          label: p.more,
+          icon: 'more',
+          onSelect: () => setClipMore(true),
+        },
+      ];
+      return <PhoneToolbar label={p.clipTools} tools={tools} />;
+    }
+    const tools: PhoneTool[] = [
+      ...(addVideos.open
+        ? [
+            {
+              id: 'add',
+              label: p.addClips,
+              icon: 'plus' as const,
+              onSelect: addVideos.open,
+            },
+          ]
+        : []),
+      {
+        id: 'music',
+        label: p.music,
+        icon: 'music',
+        onSelect: () => setMusicUi({ kind: 'picker' }),
+      },
+      {
+        id: 'style',
+        label: p.style,
+        icon: 'sparkle',
+        onSelect: () => setNarrowSettings(true),
+      },
+      { id: 'text', label: p.text, icon: 'text', onSelect: openText },
+      {
+        id: 'filters',
+        label: p.filters,
+        icon: 'filter',
+        onSelect: () => {
+          setLookSection('filters');
+          openClipTool('look', null);
+        },
+      },
+    ];
+    return <PhoneToolbar label={p.editTools} tools={tools} />;
+  })();
+  // Phone: the picked clip's name, Delete and Done, over its lanes.
+  const phoneHead =
+    phone && !phonePanel && selected !== null && clipInfo ? (
+      <PhoneClipHead
+        title={t.clip.title(clipInfo.number, clipInfo.name)}
+        meta={clipInfo.meta}
+        onDelete={
+          clipInfo.canDelete
+            ? () => {
+                remove(selected);
+              }
+            : undefined
+        }
+        onDone={() => setSelectedId(null)}
+      />
+    ) : undefined;
+
   return (
     <div
       className={styles.editor}
@@ -1612,7 +1737,7 @@ export function EditVideoScreen(): ReactElement {
           : 'clip'
       }
       data-bin={binShown ? undefined : 'hidden'}
-      data-settings={narrowSettings ? 'open' : undefined}
+      data-phone={phone ? (phonePanel ? 'panel' : 'tools') : undefined}
       data-state={
         opening ? 'loading' : missing.length > 0 ? 'missing' : undefined
       }
@@ -1621,10 +1746,11 @@ export function EditVideoScreen(): ReactElement {
         title={open.title}
         aspect={aspect}
         lengthText={lengthText}
-        settingsOpen={sizeAsk > 0}
+        settingsOpen={phone ? narrowSettings && selected === null : sizeAsk > 0}
         onSettings={() => {
           setSelectedId(null);
           setSizeAsk(n => n + 1);
+          if (phone) setNarrowSettings(true);
         }}
         canUndo={canUndo}
         canRedo={canRedo}
@@ -2072,6 +2198,10 @@ export function EditVideoScreen(): ReactElement {
       />
       {timeline ? (
         <TimelineView
+          // Phone: a panel in the dock takes the timeline's room (Trim and
+          // Speed keep it: their strip and curve are there).
+          hidden={phone && phonePanel && !speedOpen && trim === null}
+          head={phoneHead}
           // The Effects / Transition draft shows on the lane as you go.
           timeline={
             (tool?.kind === 'effects' || tool?.kind === 'transition') && viewed
@@ -2298,13 +2428,7 @@ export function EditVideoScreen(): ReactElement {
       ) : (
         <div className={styles.timelineSkeleton} />
       )}
-      <NarrowStrip
-        stills={clipViews.map(v => v.still)}
-        labels={clipViews.map(v => v.spoken)}
-        onClip={i => player.seek(cuts[i] ?? 0)}
-        settingsOpen={narrowSettings}
-        onSettings={() => setNarrowSettings(o => !o)}
-      />
+      {phoneTools}
       {menu && clips[menu.index] ? (
         <Menu
           label={t.clip.menu(menu.index + 1, nameOf(clips[menu.index].uri))}

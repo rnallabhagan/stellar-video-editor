@@ -5,6 +5,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { usePhone } from '../app/frame';
 import { deepActiveElement } from '../platform/activeElement';
 import styles from './Dialog.module.css';
 
@@ -40,6 +41,8 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
+  const phone = usePhone();
+  const phoneRef = useRef(phone);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -47,6 +50,9 @@ export function Dialog({
     const opener = deepActiveElement();
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open', ''); // older test DOMs
+    // A phone: the sheet itself takes focus, so a text field in it doesn't
+    // open the on-screen keyboard over it before the user asks.
+    if (phoneRef.current) dialog.focus();
     return () => {
       if (dialog.open && typeof dialog.close === 'function') dialog.close();
       if (opener instanceof HTMLElement) opener.focus();
@@ -64,6 +70,7 @@ export function Dialog({
     <dialog
       ref={ref}
       className={wide ? `${styles.dialog} ${styles.wide}` : styles.dialog}
+      tabIndex={-1}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       onCancel={event => {

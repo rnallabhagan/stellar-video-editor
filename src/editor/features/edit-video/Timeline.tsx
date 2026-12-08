@@ -57,8 +57,8 @@ export type TimelineControls = {
 /**
  * The timeline (full width under the viewer): the
  * edit's clips, texts and music against time, the playhead through all of
- * them. Drag along the ruler to move the playhead; ⌘ + wheel or a pinch
- * zooms. Clips are picked, moved and opened from their lane (VideoLane).
+ * them. Drag along the ruler to move the playhead; ⌘ + wheel, a trackpad
+ * pinch or two fingers zoom. Clips are picked, moved and opened from their lane (VideoLane).
  */
 export function Timeline({
   timeline,
@@ -98,6 +98,8 @@ export function Timeline({
   bodyOnly = false,
   selectedCut = null,
   onCut = () => undefined,
+  hidden = false,
+  head,
 }: {
   timeline: EditTimeline;
   totalSec: number;
@@ -159,6 +161,10 @@ export function Timeline({
   /** The cut whose transition is open, and what a cut dot does. */
   selectedCut?: number | null;
   onCut?: (index: number) => void;
+  /** Kept (its zoom and scroll too) but not shown: a phone panel has its room. */
+  hidden?: boolean;
+  /** Shown in place of the tool row's tools (a phone's picked clip). */
+  head?: ReactNode;
 }): ReactElement {
   const [px, setPx] = useState<number>(ZOOM.start);
   const scroller = useRef<HTMLDivElement>(null);
@@ -237,6 +243,7 @@ export function Timeline({
     });
   };
 
+  const lanesShown = body === undefined;
   // ⌘ + wheel (or a trackpad pinch, which arrives as ctrl + wheel) zooms.
   // A listener of our own: React's wheel handler can't stop the page zoom.
   const zoomRef = useRef(zoomTo);
@@ -261,9 +268,43 @@ export function Timeline({
         event.clientX - rect.left,
       );
     };
+    // Two fingers pinch the timeline in and out (the page itself doesn't
+    // zoom: the lanes allow only sideways panning).
+    let pinch: { gap: number; px: number } | null = null;
+    const gapOf = (touches: TouchList): number =>
+      Math.hypot(
+        touches[0].clientX - touches[1].clientX,
+        touches[0].clientY - touches[1].clientY,
+      );
+    const onTouchStart = (event: TouchEvent): void => {
+      if (event.touches.length !== 2) return;
+      pinch = { gap: Math.max(1, gapOf(event.touches)), px: pxRef.current };
+    };
+    const onTouchMove = (event: TouchEvent): void => {
+      if (!pinch || event.touches.length !== 2) return;
+      event.preventDefault();
+      const rect = view.getBoundingClientRect();
+      const midX =
+        (event.touches[0].clientX + event.touches[1].clientX) / 2 - rect.left;
+      zoomRef.current((pinch.px * gapOf(event.touches)) / pinch.gap, midX);
+    };
+    const onTouchEnd = (event: TouchEvent): void => {
+      if (event.touches.length < 2) pinch = null;
+    };
     view.addEventListener('wheel', onWheel, { passive: false });
-    return () => view.removeEventListener('wheel', onWheel);
-  }, []);
+    view.addEventListener('touchstart', onTouchStart, { passive: true });
+    view.addEventListener('touchmove', onTouchMove, { passive: false });
+    view.addEventListener('touchend', onTouchEnd);
+    view.addEventListener('touchcancel', onTouchEnd);
+    return () => {
+      view.removeEventListener('wheel', onWheel);
+      view.removeEventListener('touchstart', onTouchStart);
+      view.removeEventListener('touchmove', onTouchMove);
+      view.removeEventListener('touchend', onTouchEnd);
+      view.removeEventListener('touchcancel', onTouchEnd);
+    };
+    // The lanes (and their scroller) come back after Trim or Speed.
+  }, [lanesShown]);
 
   const secFromPointer = (event: PointerEvent<HTMLElement>): number => {
     const view = scroller.current;
@@ -379,73 +420,77 @@ export function Timeline({
   const peak = waveform ? Math.max(1e-6, ...waveform) : 1;
 
   return (
-    <section className={styles.timeline} aria-label={t.label}>
+    <section className={styles.timeline} aria-label={t.label} hidden={hidden}>
       <div
         className={styles.tools}
         role="toolbar"
         aria-label={t.tools}
         hidden={bodyOnly && body !== undefined}
       >
-        <button
-          type="button"
-          className={styles.tool}
-          title={t.transitionTip}
-          disabled={timeline.clips.length < 2}
-          onClick={onTransition}
-        >
-          <Icon name="transition" size={18} />
-          {t.transition}
-        </button>
-        {long ? null : (
-          <span className={styles.snap}>
-            <Icon name="magnet" size={18} />
-            <span id="tl-snap">{strings.edit.settings.beat}</span>
-            <Switch checked={snap} onChange={onSnap} labelledBy="tl-snap" />
-          </span>
+        {head ?? (
+          <>
+            <button
+              type="button"
+              className={styles.tool}
+              title={t.transitionTip}
+              disabled={timeline.clips.length < 2}
+              onClick={onTransition}
+            >
+              <Icon name="transition" size={18} />
+              {t.transition}
+            </button>
+            {long ? null : (
+              <span className={styles.snap}>
+                <Icon name="magnet" size={18} />
+                <span id="tl-snap">{strings.edit.settings.beat}</span>
+                <Switch checked={snap} onChange={onSnap} labelledBy="tl-snap" />
+              </span>
+            )}
+            <span className={styles.tempo}>
+              {long
+                ? clockText(totalSec)
+                : t.tempo(Math.round(bpm), Math.round(totalSec))}
+            </span>
+            <button
+              type="button"
+              className={styles.round}
+              aria-label={t.zoomOut}
+              title={t.zoomOut}
+              disabled={px <= ZOOM.min}
+              onClick={() => zoomTo(px / 1.25)}
+            >
+              <Icon name="minus" />
+            </button>
+            <input
+              type="range"
+              className={styles.zoom}
+              aria-label={t.zoom}
+              min={ZOOM.min}
+              max={ZOOM.max}
+              step={1}
+              value={Math.round(px)}
+              onChange={e => zoomTo(Number(e.currentTarget.value))}
+            />
+            <button
+              type="button"
+              className={styles.round}
+              aria-label={t.zoomIn}
+              title={t.zoomIn}
+              disabled={px >= ZOOM.max}
+              onClick={() => zoomTo(px * 1.25)}
+            >
+              <Icon name="plus" />
+            </button>
+            <button
+              type="button"
+              className={styles.fit}
+              aria-label={t.fitLabel}
+              onClick={fit}
+            >
+              {t.fit}
+            </button>
+          </>
         )}
-        <span className={styles.tempo}>
-          {long
-            ? clockText(totalSec)
-            : t.tempo(Math.round(bpm), Math.round(totalSec))}
-        </span>
-        <button
-          type="button"
-          className={styles.round}
-          aria-label={t.zoomOut}
-          title={t.zoomOut}
-          disabled={px <= ZOOM.min}
-          onClick={() => zoomTo(px / 1.25)}
-        >
-          <Icon name="minus" />
-        </button>
-        <input
-          type="range"
-          className={styles.zoom}
-          aria-label={t.zoom}
-          min={ZOOM.min}
-          max={ZOOM.max}
-          step={1}
-          value={Math.round(px)}
-          onChange={e => zoomTo(Number(e.currentTarget.value))}
-        />
-        <button
-          type="button"
-          className={styles.round}
-          aria-label={t.zoomIn}
-          title={t.zoomIn}
-          disabled={px >= ZOOM.max}
-          onClick={() => zoomTo(px * 1.25)}
-        >
-          <Icon name="plus" />
-        </button>
-        <button
-          type="button"
-          className={styles.fit}
-          aria-label={t.fitLabel}
-          onClick={fit}
-        >
-          {t.fit}
-        </button>
       </div>
 
       {body ?? (

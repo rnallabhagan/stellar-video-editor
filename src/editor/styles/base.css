@@ -51,6 +51,8 @@
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  /* Taps show the controls' own pressed looks, not the browser's flash. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 h1,

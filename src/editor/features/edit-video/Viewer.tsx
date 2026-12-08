@@ -189,15 +189,18 @@ export function Viewer({
           <kbd>L</kbd>
           <span>{t.shuttle}</span>
         </div>
-        <button
-          type="button"
-          className={styles.full}
-          aria-label={full ? t.exitFullscreen : t.fullscreen}
-          title={full ? t.exitFullscreen : t.fullscreen}
-          onClick={toggleFull}
-        >
-          <Icon name="fullscreen" />
-        </button>
+        {/* iPhone Safari can't show the editor's picture full screen. */}
+        {document.fullscreenEnabled === false ? null : (
+          <button
+            type="button"
+            className={styles.full}
+            aria-label={full ? t.exitFullscreen : t.fullscreen}
+            title={full ? t.exitFullscreen : t.fullscreen}
+            onClick={toggleFull}
+          >
+            <Icon name="fullscreen" />
+          </button>
+        )}
       </div>
     </section>
   );
