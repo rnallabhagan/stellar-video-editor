@@ -1,5 +1,22 @@
 import { errorCodeOf } from 'stellar-media-web';
-import { bundledUrl, createBundledFetcher, isBundled } from '../assets';
+import {
+  arrived,
+  bundledUrl,
+  createBundledFetcher,
+  isBundled,
+} from '../assets';
+
+/** What an app web view's own scheme answers: status 0, no headers. */
+function appSchemeResponse(body: string): Response {
+  return {
+    ok: false,
+    status: 0,
+    type: 'basic',
+    headers: new Headers(),
+    body: null,
+    blob: async () => new Blob([body]),
+  } as unknown as Response;
+}
 
 describe('bundled assets', () => {
   it('maps music uris under the host’s assets URL', () => {
@@ -57,5 +74,30 @@ describe('bundled assets', () => {
     );
     expect(errorCodeOf(error)).toBe('E_URI_ACCESS');
     expect(String(error)).toContain('/stellar/music/a.m4a is a web page');
+  });
+
+  it('takes a status-0 answer from an app web view’s own scheme (Capacitor)', async () => {
+    const fetchBundled = createBundledFetcher(
+      'capacitor://localhost/stellar/',
+      async () => appSchemeResponse('music'),
+    );
+    expect((await fetchBundled('asset:///music/a.m4a')).size).toBe(5);
+  });
+
+  it('never takes status 0 over http(s), or an opaque answer', () => {
+    const zero = appSchemeResponse('');
+    expect(arrived(zero, 'https://cdn.example.com/music/a.m4a')).toBe(false);
+    expect(arrived(zero, 'http://localhost/music/a.m4a')).toBe(false);
+    expect(arrived(zero, 'capacitor://localhost/stellar/music/a.m4a')).toBe(
+      true,
+    );
+    expect(arrived(zero, 'file:///app/stellar/music/a.m4a')).toBe(true);
+    const opaque = { ...zero, type: 'opaque' } as Response;
+    expect(arrived(opaque, 'capacitor://localhost/stellar/music/a.m4a')).toBe(
+      false,
+    );
+    expect(
+      arrived(new Response(null, { status: 404 }), 'capacitor://x/a.m4a'),
+    ).toBe(false);
   });
 });

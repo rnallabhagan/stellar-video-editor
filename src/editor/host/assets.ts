@@ -20,6 +20,23 @@ export function bundledUrl(uri: string, assetsUrl: string): string | null {
   return `${base}music/${file}`;
 }
 
+/**
+ * True when [response] carries the file. App web views (Capacitor's
+ * capacitor://, Ionic's ionic://, file:) serve the app's own files with
+ * status 0 and no headers, so status 0 counts there, never on http(s).
+ */
+export function arrived(response: Response, url: string): boolean {
+  if (response.ok) return true;
+  if (response.status !== 0) return false;
+  if (response.type === 'opaque' || response.type === 'error') return false;
+  try {
+    const { protocol } = new URL(url, globalThis.location?.href);
+    return protocol !== 'http:' && protocol !== 'https:';
+  } catch {
+    return false;
+  }
+}
+
 /** Fetches bundled files from the host's copy of the editor's assets. */
 export function createBundledFetcher(
   assetsUrl: string,
@@ -29,7 +46,7 @@ export function createBundledFetcher(
     const url = bundledUrl(uri, assetsUrl);
     if (!url) throw new MediaError('E_URI_ACCESS', 'Not a bundled file.');
     const response = await fetchFn(url);
-    if (!response.ok) {
+    if (!arrived(response, url)) {
       throw new MediaError(
         'E_URI_ACCESS',
         `Couldn’t load the music track ${url} (HTTP ${response.status}).`,

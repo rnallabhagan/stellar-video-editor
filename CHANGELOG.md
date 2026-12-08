@@ -28,6 +28,7 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ### Fixed
 
+- Bundled music loads in app web views (Capacitor on iOS, `capacitor://`), which serve the app's own files with status 0 and no headers. The edit no longer says it "can't play in this browser" there. Status 0 is accepted only for non-http(s) URLs.
 - `export()` called while the edit's preview was still loading was ignored. Export now opens as soon as it can.
 - Closing the editor while its sound was playing left an unhandled "Input has been disposed" error on the page.
 - A failed export said "the video encoder stopped" whatever went wrong. The dialog now gives the reason: no H.264 or AAC encoder (checked before starting), the music couldn't be loaded (including a server answering with a web page), a clip couldn't be read, a stall, or an encoder failure. It shows the technical detail in small print, reports the failure to `onError` (`E_NO_ENCODER`, `E_ASSETS`, `E_URI_ACCESS`, `E_STALLED`, `E_RENDER`, `E_OOM`) and logs it with `console.error`.
