@@ -19,48 +19,7 @@ export const strings = {
   loadingVideos: (done: number, total: number): string =>
     `Loading video ${Math.min(done + 1, total)} of ${total}`,
   making: {
-    privacy: 'In this browser',
-    privacyMore: ' · nothing is uploaded',
-    title: 'Finding the best parts',
-    clipLine: (i: number, n: number, eta: string): string =>
-      `Clip ${i} of ${n} · ${eta}`,
-    finishing: 'Cutting to the beat',
-    progressLabel: 'Making the video',
-    stepsTitle: 'Steps',
-    steps: [
-      'Listening for cheers and peaks',
-      'Measuring motion',
-      'Spotting faces and smiles',
-      'Skipping blurry and dark shots',
-      'Cutting to the beat',
-    ],
-    /** Standard editing mode: no face step, and the first edit cuts freely. */
-    stepsStandard: [
-      'Listening for cheers and peaks',
-      'Measuring motion',
-      'Scoring every second',
-      'Skipping blurry and dark shots',
-      'Cutting your edit',
-    ],
-    stepState: {
-      done: 'done',
-      current: 'in progress',
-      pending: 'waiting',
-    },
-    keepOpen:
-      'Keep this tab open. If you switch away it carries on, more slowly; closing it stops it.',
-    foundTitle: 'Best parts found',
-    soFar: (n: number): string => `${n} so far`,
-    picked: 'Picked',
-    perSecond: 'Moment score, per second',
-    rowLabel: (name: string, picks: number | null, state: string): string =>
-      picks === null
-        ? `${name}, ${state}`
-        : `${name}, ${picks} ${picks === 1 ? 'part' : 'parts'} picked`,
-    rowReading: 'being read',
-    rowWaiting: 'waiting',
-    rowSkipped: 'couldn’t be read',
-    cancel: 'Cancel',
+    loading: 'Loading your edit',
     failedTitle: 'Couldn’t make the video',
     noneReadable: (n: number): string =>
       n === 1
@@ -72,13 +31,6 @@ export const strings = {
     tryAgain: 'Try again',
     backToClips: 'Back to clips',
     leaveWarning: 'Leaving stops making the video.',
-  },
-  eta: {
-    estimating: 'estimating time…',
-    almostDone: 'almost done',
-    seconds: (s: number): string => `about ${s} s left`,
-    minutes: (m: number): string =>
-      `about ${m} ${m === 1 ? 'minute' : 'minutes'} left`,
   },
   edit: {
     opening: (title: string): string => `Opening ${title}…`,

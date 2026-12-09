@@ -35,6 +35,37 @@ async function madeEdit(services: Services): Promise<string> {
 describe('Edit video', () => {
   beforeEach(() => localStorage.clear());
 
+  it('a new edit opens here at once: clips load on the timeline, Play waits until it is made', async () => {
+    const player = fakePlayerFactory();
+    const services = servicesOn(new IDBFactory(), player.make);
+    const uris = await Promise.all(
+      [video('beach.mp4'), video('party.mov')].map(file =>
+        services.mediaLibrary.add({ file }),
+      ),
+    );
+    const making = services.maker.getState().start(uris);
+    const { views } = renderApp({ name: 'making' }, services);
+
+    // The timeline shows a loading block per picked clip; the viewer only a
+    // spinner; Play is off.
+    expect(
+      await screen.findAllByRole('group', { name: /^Adding / }),
+    ).toHaveLength(2);
+    expect(
+      screen.getByRole('status', { name: 'Loading your edit' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Analysing/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
+
+    // Made: the same screen shows the edit, paused, and Play turns on.
+    await making;
+    await waitFor(() => expect(views.getState().view.name).toBe('edit'), SLOW);
+    expect(screen.queryByRole('group', { name: /^Adding / })).toBeNull();
+    const play = await screen.findByRole('button', { name: 'Play' });
+    await waitFor(() => expect(play).toBeEnabled(), SLOW);
+    expect(player.calls).not.toContain('play');
+  });
+
   it('opens the edit just made: plays it, changes it, Undo puts it back', async () => {
     const player = fakePlayerFactory();
     const services = servicesOn(new IDBFactory(), player.make);
@@ -42,11 +73,11 @@ describe('Edit video', () => {
     renderApp({ name: 'edit', id }, services);
 
     // The edit is in the store: the player gets it at once (as native
-    // plays it) and starts playing.
-    expect(
-      await screen.findByRole('button', { name: 'Pause' }, SLOW),
-    ).toBeInTheDocument();
-    expect(player.calls.slice(0, 2)).toEqual(['load', 'play']);
+    // plays it) but never starts by itself; Play turns on once it's loaded.
+    const play = await screen.findByRole('button', { name: 'Play' }, SLOW);
+    await waitFor(() => expect(play).toBeEnabled(), SLOW);
+    expect(player.calls[0]).toBe('load');
+    expect(player.calls).not.toContain('play');
     const timeline = services.edit.getState().timeline;
     expect(player.loaded[0].clips.map(c => c.uri)).toEqual(
       timeline?.clips.map(c => c.uri),
@@ -57,7 +88,11 @@ describe('Edit video', () => {
     expect(within(bin).getByText('beach')).toBeInTheDocument();
     expect(within(bin).getByText('party')).toBeInTheDocument();
 
-    // Space pauses (anywhere but in a control that uses it).
+    // Space plays and pauses (anywhere but in a control that uses it).
+    fireEvent.keyDown(window, { key: ' ' });
+    expect(
+      await screen.findByRole('button', { name: 'Pause' }),
+    ).toBeInTheDocument();
     fireEvent.keyDown(window, { key: ' ' });
     await act(() => new Promise(r => setTimeout(r, 50)));
     expect(

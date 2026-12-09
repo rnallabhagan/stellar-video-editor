@@ -94,6 +94,7 @@ export function Viewer({
   texts,
   textEdit,
   pan,
+  canPlay = true,
 }: {
   /** Where the player puts its canvas. */
   host: RefObject<HTMLDivElement | null>;
@@ -122,6 +123,8 @@ export function Viewer({
   };
   /** A Fill clip's framing control (FramePan), on the paused picture. */
   pan?: ReactNode;
+  /** False until the edit is fully made and loaded: Play stays off. */
+  canPlay?: boolean;
 }): ReactElement {
   const own = useRef<HTMLElement>(null);
   const section = element ?? own;
@@ -138,7 +141,8 @@ export function Viewer({
     else void section.current?.requestFullscreen();
   };
   const playKey = shortcutOf('playPause');
-  const ready = player.status === 'ready' || transport !== undefined;
+  const ready =
+    (player.status === 'ready' && canPlay) || transport !== undefined;
   const playing = transport ? transport.playing : player.playing;
   const toggle = transport ? transport.toggle : player.toggle;
 

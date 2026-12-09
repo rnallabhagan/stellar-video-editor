@@ -4,7 +4,12 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { BestPartsScreen } from '../features/best-parts/BestPartsScreen';
 import { EditVideoScreen } from '../features/edit-video/EditVideoScreen';
-import { MakingVideoScreen } from '../features/making-video/MakingVideoScreen';
+import {
+  MakingFailed,
+  MakingRun,
+} from '../features/making-video/MakingVideoScreen';
+import { useStore } from 'zustand';
+import { useServices } from './servicesContext';
 import { HostPickCover } from './HostPickCover';
 import { LoadingScreen } from './LoadingScreen';
 import { useDiscardAsk, useView } from './view';
@@ -37,10 +42,19 @@ export function EditorScreens(): ReactElement {
 
 function Screen(): ReactElement {
   const view = useView();
+  const failed = useStore(useServices().maker, s => s.status === 'failed');
   if (view.name === 'loading') {
     return <LoadingScreen done={view.done} total={view.total} />;
   }
-  if (view.name === 'making') return <MakingVideoScreen />;
   if (view.name === 'bestParts') return <BestPartsScreen />;
-  return <EditVideoScreen />;
+  // A new edit opens Edit video at once: its clips load on the timeline
+  // while they're analysed. Same slot either way, so Edit video stays
+  // mounted when the edit is made.
+  const making = view.name === 'making';
+  return (
+    <>
+      {making ? <MakingRun /> : null}
+      {making && failed ? <MakingFailed /> : <EditVideoScreen />}
+    </>
+  );
 }

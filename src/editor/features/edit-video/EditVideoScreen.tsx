@@ -114,6 +114,8 @@ import page from '../../ui/page.module.css';
 import { useToast } from '../../ui/Toast';
 import { TopBar } from '../../ui/TopBar';
 import { clipTitle } from '../making-video/makingRows';
+import { clipStates } from '../making-video/makingRows';
+import type { PendingClip } from 'stellar-core/state/pendingClipsStore';
 import { addingProgress } from '../../host/hostPick';
 import { useAddVideos } from '../../host/useAddVideos';
 import { ClipBin, type BinSource } from './ClipBin';
@@ -281,8 +283,12 @@ export function EditVideoScreen(): ReactElement {
   const clipCommands = services.clips;
   const { adder } = services;
   const open = useOpenEdit(id);
+  // A new edit being made: its clips load on the timeline; the edit (cut
+  // again after each clip) stays out of sight until it's made.
+  const makingView = view.name === 'making';
 
-  const timeline = useStore(edit, s => s.timeline);
+  const storeTimeline = useStore(edit, s => s.timeline);
+  const timeline = makingView ? null : storeTimeline;
   const signals = useStore(edit, s => s.signals);
   const missing = useStore(edit, s => s.missing);
   const sourceUris = useStore(edit, s => s.sourceUris);
@@ -377,6 +383,56 @@ export function EditVideoScreen(): ReactElement {
   const long = mode === 'long';
   const onBeat = !long && timeline?.snapToBeat !== false;
   const track = getTrack(timeline?.music.trackId ?? '');
+  // A new edit being made: the timeline shows an empty edit with one
+  // loading block per picked clip; the real clips replace them once made.
+  const making = useStore(services.maker);
+  const makingTimeline = useMemo<Timeline | null>(
+    () =>
+      makingView
+        ? {
+            version: 2,
+            clips: [],
+            music: {
+              trackId: track.id,
+              uri: track.audioUri,
+              startSec: 0,
+              gainDb: 0,
+            },
+            targetDurationSec: target,
+            keepOriginalAudio: true,
+            originalGainDb: -14,
+            fadeOutSec: 1,
+            aspect: '9:16',
+            themeId: null,
+            overlays: [],
+          }
+        : null,
+    [makingView, track, target],
+  );
+  const makingBlocks = useMemo<PendingClip[]>(
+    () =>
+      makingView
+        ? clipStates(making).flatMap((state, i) =>
+            state === 'skipped'
+              ? [] // left out of the edit
+              : [
+                  {
+                    id: `making:${making.uris[i]}`,
+                    uri: making.uris[i],
+                    progress:
+                      state === 'done'
+                        ? 1
+                        : state === 'now'
+                        ? making.current
+                        : null,
+                    status: 'reading' as const,
+                  },
+                ],
+          )
+        : [],
+    [makingView, making],
+  );
+  const laneTimeline = timeline ?? makingTimeline;
   const musicStart = timeline?.music.startSec ?? 0;
   const grid = useMemo(
     () => gridFor(track, musicStart, !onBeat),
@@ -453,9 +509,9 @@ export function EditVideoScreen(): ReactElement {
     host,
     timeline: playerTimeline,
     makePlayer: services.makePlayer,
-    // A phone opens on the first frame: playing while its pictures are
-    // still being made fights them for the few decoders it has.
-    autoplay: !phone,
+    // Never plays by itself: the edit opens paused on its first frame,
+    // and Play waits until everything has loaded.
+    autoplay: false,
   });
 
   // Saved to Recent edits once changes settle (not on opening).
@@ -1167,7 +1223,18 @@ export function EditVideoScreen(): ReactElement {
     speedKeyRef.current = speedKey;
     cutKeyRef.current = cutKey;
   });
-  const canPlay = player.status === 'ready';
+  // Play waits for everything: the edit made, its videos readable, the
+  // videos being added done, and the player loaded.
+  const canPlay =
+    player.status === 'ready' &&
+    ready &&
+    !makingView &&
+    missing.length === 0 &&
+    pending.length === 0;
+  const makingRef = useRef(makingView);
+  useLayoutEffect(() => {
+    makingRef.current = makingView;
+  }, [makingView]);
   const canPlayRef = useRef(canPlay);
   useLayoutEffect(() => {
     canPlayRef.current = canPlay;
@@ -1181,6 +1248,8 @@ export function EditVideoScreen(): ReactElement {
       if (!action || keyBelongsToTarget(event.target, event)) return;
       event.preventDefault();
       const editing = EDITING.has(action);
+      // Nothing to change or play while the edit is still being made.
+      if (makingRef.current) return;
       if (!editing && !canPlayRef.current) return;
       if (event.repeat && (editing || action === 'playPause')) return;
       actionsRef.current[action]();
@@ -1396,7 +1465,7 @@ export function EditVideoScreen(): ReactElement {
     setTrimPlaying(p => !p);
   };
 
-  if (open.status === 'notFound' || open.status === 'failed') {
+  if (!makingView && (open.status === 'notFound' || open.status === 'failed')) {
     const lost = open.status === 'notFound';
     return (
       <>
@@ -1427,7 +1496,14 @@ export function EditVideoScreen(): ReactElement {
   // waveform fill in as they're made.
   const opening = !ready;
 
-  const overlay = opening ? (
+  // While making, only a spinner: the timeline shows the clips loading.
+  const overlay = makingView ? (
+    <span
+      className={styles.spinner}
+      role="status"
+      aria-label={strings.making.loading}
+    />
+  ) : opening ? (
     <div className={styles.opening} role="status">
       <span className={styles.spinner} aria-hidden="true" />
       <p>{t.opening(open.title)}</p>
@@ -1807,6 +1883,7 @@ export function EditVideoScreen(): ReactElement {
         host={host}
         aspect={aspect}
         player={player}
+        canPlay={canPlay}
         totalSec={totalSec}
         element={viewerElement}
         overlay={overlay}
@@ -2232,7 +2309,7 @@ export function EditVideoScreen(): ReactElement {
         max={maxTimeline}
         onChange={changeHeight}
       />
-      {timeline ? (
+      {laneTimeline ? (
         <TimelineView
           // Phone: a panel in the dock takes the timeline's room (Trim and
           // Speed keep it: their strip and curve are there).
@@ -2242,7 +2319,7 @@ export function EditVideoScreen(): ReactElement {
           timeline={
             (tool?.kind === 'effects' || tool?.kind === 'transition') && viewed
               ? viewed
-              : timeline
+              : laneTimeline
           }
           totalSec={totalSec}
           player={player}
@@ -2267,7 +2344,7 @@ export function EditVideoScreen(): ReactElement {
           onMuteMusic={m => commands.muteMusic(m)}
           onPickMusic={() => setMusicUi({ kind: 'picker' })}
           onMusicMenu={at => setMusicUi({ kind: 'menu', at })}
-          onAddClips={addVideos.open ?? undefined}
+          onAddClips={makingView ? undefined : addVideos.open ?? undefined}
           addClipsKey={shortcutLabel(shortcutOf('addClips'))}
           onTransition={() => {
             // The cut nearest the playhead.
@@ -2323,7 +2400,7 @@ export function EditVideoScreen(): ReactElement {
               setTool({ kind: 'text', overlays, textId, note: null });
             }
           }}
-          pending={pending}
+          pending={makingView ? makingBlocks : pending}
           nameOf={nameOf}
           onRetryPending={pid => {
             adder.retryPending(pid).then(

@@ -579,7 +579,9 @@ export function Timeline({
               </div>
 
               <div className={`${styles.band} ${styles.videoBand}`}>
-                {loading ? null : (
+                {/* While loading, only the clips still coming (a new edit's
+                    picked clips as they're analysed) show here. */}
+                {loading && pending.length === 0 ? null : (
                   <VideoLane
                     clips={timeline.clips}
                     views={clips}
