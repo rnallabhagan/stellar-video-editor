@@ -13,6 +13,12 @@ export type PendingClip = {
   progress: number | null;
   /** 'failed': the video couldn't be read (Retry / Remove). */
   status: 'reading' | 'failed';
+  /** Shown instead of the name read from [uri] (a video not read yet has none). */
+  name?: string;
+  /** A picture of the video (the host's thumbnail, or a frame of it). */
+  thumbnail?: string | null;
+  /** Still downloading: [progress] is the download, shown as "Loading 45%". */
+  loading?: boolean;
 };
 
 /** A placeholder's width on the timeline, edit seconds (about one part). */

@@ -430,11 +430,17 @@ export function createStellarEditor(
   shadow.append(container);
 
   const removeFonts = loadEditorFonts(config.assetsUrl ?? '/stellar/');
-  const views = createViewStore({
-    name: 'loading',
-    done: 0,
-    total: inputs.length,
-  });
+  // Edit video opens at once: every video shows as a placeholder on the
+  // timeline while it loads (services.incoming), in the host's order.
+  const views = createViewStore({ name: 'making' });
+  services.incoming.getState().start(
+    inputs.map(input => ({
+      id: input.id,
+      name: input.name,
+      thumbnail: input.thumbnailUrl ?? null,
+      durationSec: input.durationSec ?? null,
+    })),
+  );
   const root = createRoot(container);
   root.render(
     <StrictMode>
@@ -462,39 +468,119 @@ export function createStellarEditor(
     });
   }
 
-  let done = 0;
-  void addInputs(inputs, stableIds, () => {
-    done += 1;
-    if (views.getState().view.name === 'loading') {
-      views.setState({
-        view: { name: 'loading', done, total: inputs.length },
-      });
-    }
-  }).then(({ added, errors }) => {
-    if (destroyed) return;
-    if (added.length === 0) {
-      const first = errors[0];
-      onClose({
-        reason: 'failed',
-        error: isEditorError(first)
-          ? first
-          : new EditorError(
-              'E_URI_ACCESS',
-              'None of the videos could be read.',
-            ),
-      });
+  // Each video on its own, as soon as it's in (no waiting for the others):
+  // the first one starts making the edit; each later one joins the run
+  // while it reads, or, once the edit is made, adds its highlights in place
+  // (the user's changes stay).
+  /** The host's place of each video read, by uri (the edit keeps that order). */
+  const rankByUri = new Map<string, number>();
+  const rankOf = (uri: string): number =>
+    rankByUri.get(uri) ?? Number.MAX_SAFE_INTEGER;
+  /** Videos read, in the host's order. */
+  const handed = (): string[] =>
+    [...rankByUri.keys()].sort((a, b) => rankOf(a) - rankOf(b));
+  const makeOptions = {
+    order: 'given' as const,
+    mode: config.type ?? 'reel',
+    rankOf,
+  };
+  let started = false;
+  /** Read while the edit was being cut and saved: added once it is made. */
+  const late: string[] = [];
+
+  const handOver = (uri: string): void => {
+    const maker = services.maker.getState();
+    if (!started) {
+      started = true;
+      // Sets status 'reading' at once.
+      void maker.start([uri], makeOptions);
+      applyConfig(services, config);
       return;
     }
-    errors.forEach(report);
-    services.chosen.getState().add(added);
-    views.getState().go({ name: 'making' }, { replace: true });
-    // Sets status 'reading' at once, so the Making screen doesn't leave.
-    void services.maker.getState().start(
-      added.map(v => v.uri),
-      { order: 'given', mode: config.type ?? 'reel' },
-    );
-    applyConfig(services, config);
+    if (maker.add(uri)) return;
+    if (maker.status === 'made') {
+      void services.adder.addVideos([uri]);
+    } else if (maker.status === 'failed') {
+      // Nothing came of the videos so far: make it again with this one too.
+      void maker.start(handed(), makeOptions);
+    } else {
+      late.push(uri);
+    }
+  };
+  const stopLate = services.maker.subscribe(state => {
+    if (late.length === 0) return;
+    if (state.status === 'made') {
+      void services.adder.addVideos(late.splice(0));
+    } else if (state.status === 'failed') {
+      late.length = 0;
+      void services.maker.getState().start(handed(), makeOptions);
+    }
   });
+
+  /** Why the first video failed (the close reason when they all do). */
+  let firstFailure: unknown = null;
+  /** Every video failed (none read, none loading): nothing to edit. */
+  const closeIfNoneLeft = (): boolean => {
+    const { videos } = services.incoming.getState();
+    if (videos.some(v => v.status !== 'failed')) return false;
+    onClose({
+      reason: 'failed',
+      error: isEditorError(firstFailure)
+        ? firstFailure
+        : new EditorError('E_URI_ACCESS', 'None of the videos could be read.'),
+    });
+    return true;
+  };
+
+  const loadOne = async (input: HostInput, i: number): Promise<void> => {
+    const incoming = services.incoming;
+    try {
+      const read = await readInput(input, {
+        signal: aborter.signal,
+        maxFileSizeBytes: limits.maxFileSizeBytes,
+        onProgress: fraction =>
+          incoming.getState().setProgress(input.id, fraction),
+      });
+      const uri = await services.mediaLibrary.add({
+        file: read.file,
+        name: read.name,
+        id: stableIds[i],
+      });
+      await checkLength(uri, input);
+      if (destroyed) return;
+      if (input.hostId) hostIds.set(uri, input.hostId);
+      rankByUri.set(uri, input.index);
+      services.chosen.getState().add([{ uri, name: read.name }]);
+      if (input.thumbnailUrl) {
+        services.chosen.getState().setThumbnail(uri, input.thumbnailUrl);
+      }
+      incoming.getState().hand(input.id, uri);
+      handOver(uri);
+    } catch (error) {
+      if (destroyed) return;
+      if (isEditorError(error) && error.code === 'E_CANCELLED') return;
+      firstFailure ??= error;
+      incoming.getState().fail(input.id);
+      // The last one to fail closes the editor with its error; one failing
+      // while others load is reported and waits on its tile (Retry / Remove).
+      if (!closeIfNoneLeft()) report(error);
+    }
+  };
+
+  services.incoming.setState({
+    retry: id => {
+      const i = inputs.findIndex(input => input.id === id);
+      if (i < 0) return;
+      services.incoming.getState().again(id);
+      void loadOne(inputs[i], i);
+    },
+    remove: id => {
+      const { videos } = services.incoming.getState();
+      services.incoming.setState({ videos: videos.filter(v => v.id !== id) });
+      closeIfNoneLeft();
+    },
+  });
+  inputs.forEach((input, i) => void loadOne(input, i));
 
   return {
     export() {
@@ -509,6 +595,7 @@ export function createStellarEditor(
       if (destroyed) return;
       destroyed = true;
       aborter.abort();
+      stopLate();
       services.maker.getState().cancel();
       root.unmount();
       services.disposeMedia();

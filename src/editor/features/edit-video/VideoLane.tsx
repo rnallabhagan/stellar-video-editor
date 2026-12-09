@@ -379,7 +379,7 @@ export function VideoLane({
       })}
       {/* Videos being added: one quiet tile each, about a part long. */}
       {pending.map((p, k) => {
-        const name = nameOf(p.uri);
+        const name = p.name ?? nameOf(p.uri);
         const failed = p.status === 'failed';
         const slot = PENDING_PART_SEC * px;
         return (
@@ -396,6 +396,9 @@ export function VideoLane({
             }}
             onPointerDown={event => event.stopPropagation()}
           >
+            {p.thumbnail ? (
+              <img className={styles.pendingThumb} src={p.thumbnail} alt="" />
+            ) : null}
             <span className={styles.pendingTop}>
               {failed ? (
                 <Icon name="alert" size={16} />
@@ -427,6 +430,19 @@ export function VideoLane({
                   <Icon name="close" size={14} />
                 </button>
               </span>
+            ) : p.loading ? (
+              <>
+                <span className={styles.pendingNote}>
+                  {sa.loading(p.progress)}
+                </span>
+                {p.progress !== null ? (
+                  <span
+                    className={styles.pendingBar}
+                    style={{ transform: `scaleX(${p.progress})` }}
+                    aria-hidden="true"
+                  />
+                ) : null}
+              </>
             ) : p.progress !== null ? (
               <span
                 className={styles.pendingBar}

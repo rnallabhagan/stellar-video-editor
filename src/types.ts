@@ -7,6 +7,21 @@ export interface InputBase {
   id?: string;
   /** Display name. Default: `File.name`, else the URL's last path segment, else "Video n". */
   name?: string;
+  /**
+   * A picture of the video (`https:`, `blob:` or `data:` URL), shown on its
+   * placeholder in the timeline while it loads. Default: none until the
+   * editor reads a frame itself.
+   */
+  thumbnailUrl?: string;
+  /** The video's length in seconds, if you know it: shown on its placeholder until the editor reads it. */
+  durationSec?: number;
+  /**
+   * The file's size in bytes, if you know it. Lets the editor show download
+   * progress when the response has no `Content-Length`. For a `url` input it
+   * is also needed when a cross-origin server doesn't expose `Content-Range`
+   * (Access-Control-Expose-Headers).
+   */
+  sizeBytes?: number;
 }
 
 /** A video already on the device: file picker, drag-drop, IndexedDB, camera capture. */
@@ -28,18 +43,26 @@ export interface UrlInput extends InputBase {
   headers?: HeadersInit | (() => HeadersInit | Promise<HeadersInit>);
   /** Default `'omit'`. */
   credentials?: RequestCredentials;
-  /**
-   * The file's size in bytes. Needed only when a cross-origin server
-   * doesn't expose `Content-Range` (Access-Control-Expose-Headers).
-   */
-  sizeBytes?: number;
 }
 
-/** A video the host fetches itself (own SDK, auth, decryption). `load` is called at most once per mount. */
+/**
+ * A video the host fetches itself (own SDK, auth, decryption). `load` is
+ * called once when the editor mounts, and again only if the user presses
+ * Retry after it failed.
+ */
 export interface LoaderInput extends InputBase {
   type: 'loader';
   name: string;
-  load: (signal: AbortSignal) => Promise<Blob>;
+  /**
+   * Resolves with the video. Report download progress with
+   * `onProgress(fraction)` (0–1), or resolve with a `Response` and the
+   * editor reads its body itself, showing progress from `Content-Length`
+   * (or `sizeBytes`).
+   */
+  load: (
+    signal: AbortSignal,
+    onProgress?: (fraction: number) => void,
+  ) => Promise<Blob | Response>;
 }
 
 /** One video from the host. A bare `File` / `Blob` is shorthand for `{ type: 'file', file }`. */

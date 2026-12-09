@@ -358,6 +358,28 @@ describe('createVideoMaker', () => {
     expect(edit.getState().timeline?.clips[0].uri).toBe('v:1');
   });
 
+  it('takes a video handed in while it reads, in the host’s order', async () => {
+    const { maker, edit, pending } = setup(
+      [clip('v:1', 40, 1000), clip('v:2', 40, 2000)],
+      { hold: true },
+    );
+    const rank: Record<string, number> = { 'v:2': 0, 'v:1': 1 };
+    const run = maker
+      .getState()
+      .start(['v:1'], { order: 'given', rankOf: uri => rank[uri] ?? 0 });
+    await settle();
+    expect(maker.getState().add('v:2')).toBe(true);
+    expect(maker.getState().add('v:2')).toBe(true); // already in: not twice
+    expect(maker.getState().uris).toEqual(['v:1', 'v:2']);
+    pending.shift()?.finish();
+    await settle();
+    pending.shift()?.finish();
+    await run;
+    expect(maker.getState().status).toBe('made');
+    expect(edit.getState().timeline?.clips[0].uri).toBe('v:2');
+    expect(maker.getState().add('v:3')).toBe(false); // the run is over
+  });
+
   it('cancel does nothing when nothing is running', () => {
     const { maker, media } = setup([]);
     maker.getState().cancel();

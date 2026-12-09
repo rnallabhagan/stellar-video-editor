@@ -28,7 +28,8 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ### Changed
 
-- A new edit opens on Edit video at once instead of the Making video page: each picked clip shows on the timeline as a loading block (spinner, name, a progress line while it is analysed) and the edit replaces them when it is made. The edit never plays by itself; Play stays off until the edit is made and loaded.
+- Inputs take `thumbnailUrl`, `durationSec` and `sizeBytes` hints (any kind). A `loader`'s `load(signal, onProgress)` gets a progress callback and may return a `Response`, read by the editor with progress; it is called again on Retry.
+- The editor opens on the timeline as soon as it mounts, without waiting for any video. Each input gets a tile in your order with its thumbnail, name and download progress ("Loading 45%"), then its analysis progress. The edit is made from the first video ready and the others join it in place, keeping the user's changes. Play, Export and Best parts wait until every video is in ("Waiting for 3 videos…"). A video that fails keeps its tile with Retry and Remove; the editor closes with `'failed'` only when every video fails. The edit never plays by itself.
 - Add clips (the host's picker or the editor's +) puts in each new video's highlights, its best moments cut on the beat in its own time order (up to 4), instead of only its single best moment.
 
 ### Fixed

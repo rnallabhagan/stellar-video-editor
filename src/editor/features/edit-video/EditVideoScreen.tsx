@@ -1,3 +1,4 @@
+import type { IncomingVideo } from '../../host/incoming';
 import {
   useEffect,
   useLayoutEffect,
@@ -184,6 +185,8 @@ const PLAYER_DEBOUNCE_MS = 150;
 const SAVE_DEBOUNCE_MS = 600;
 /** Stills on the timeline and in the bin, px wide. */
 const STILL_WIDTH = 160;
+/** Placeholder ids for the host's videos still loading (services.incoming). */
+const INCOMING = 'incoming:';
 /** Timeline height: at the start, and the room the viewer keeps. */
 const TIMELINE_START = 300;
 const TIMELINE_MIN = 220;
@@ -409,29 +412,71 @@ export function EditVideoScreen(): ReactElement {
         : null,
     [makingView, track, target],
   );
-  const makingBlocks = useMemo<PendingClip[]>(
-    () =>
-      makingView
-        ? clipStates(making).flatMap((state, i) =>
-            state === 'skipped'
-              ? [] // left out of the edit
-              : [
-                  {
-                    id: `making:${making.uris[i]}`,
-                    uri: making.uris[i],
-                    progress:
-                      state === 'done'
-                        ? 1
-                        : state === 'now'
-                        ? making.current
-                        : null,
-                    status: 'reading' as const,
-                  },
-                ],
-          )
-        : [],
-    [makingView, making],
+  // Placeholders on the timeline for the videos not in the edit yet: the
+  // host's still downloading ("Loading 45%") or failed (Retry / Remove),
+  // and, while the edit is made, the ones being analysed; once it's made,
+  // the ones Add clips is reading (services.pending).
+  const incomingVideos = useStore(services.incoming, s => s.videos);
+  const chosenClips = useStore(services.chosen, s => s.clips);
+  const blocksWithoutStills = useMemo<PendingClip[]>(() => {
+    const hostThumb = (uri: string): string | null =>
+      chosenClips.find(c => c.uri === uri)?.thumbnail ?? null;
+    const notIn = (v: IncomingVideo): PendingClip => ({
+      id: `incoming:${v.id}`,
+      uri: v.uri ?? v.id,
+      name: v.name,
+      thumbnail: v.thumbnail,
+      progress: v.progress,
+      status: v.status === 'failed' ? 'failed' : 'reading',
+      loading: true,
+    });
+    if (!makingView) {
+      return [
+        ...pending.map(p => ({ ...p, thumbnail: hostThumb(p.uri) })),
+        ...incomingVideos.filter(v => v.status !== 'handed').map(notIn),
+      ];
+    }
+    const states = clipStates(making);
+    const analysing = (uri: string, name?: string): PendingClip[] => {
+      const i = making.uris.indexOf(uri);
+      const state = i >= 0 ? states[i] : 'pending';
+      if (state === 'skipped') return []; // left out of the edit
+      return [
+        {
+          id: `making:${uri}`,
+          uri,
+          ...(name === undefined ? {} : { name }),
+          thumbnail: hostThumb(uri),
+          progress:
+            state === 'done' ? 1 : state === 'now' ? making.current : null,
+          status: 'reading',
+        },
+      ];
+    };
+    // Videos the editor was handed directly (no host loading): the run's own.
+    if (incomingVideos.length === 0) {
+      return making.uris.flatMap(uri => analysing(uri));
+    }
+    return incomingVideos.flatMap(v =>
+      v.status === 'handed' && v.uri ? analysing(v.uri, v.name) : [notIn(v)],
+    );
+  }, [makingView, making, incomingVideos, chosenClips, pending]);
+  // A frame of each read video that has no picture from the host.
+  const blockStillRequests = blocksWithoutStills
+    .filter(b => !b.thumbnail && !b.loading)
+    .map(b => ({ uri: b.uri, sec: 1 }));
+  const blockStills = useStills(blockStillRequests, STILL_WIDTH);
+  const blocks: PendingClip[] = blocksWithoutStills.map(b =>
+    b.thumbnail || b.loading
+      ? b
+      : { ...b, thumbnail: blockStills.srcOf({ uri: b.uri, sec: 1 }) ?? null },
   );
+  /** Videos still on their way in (downloading): Export and Best parts wait. */
+  const loadingCount = incomingVideos.filter(
+    v => v.status === 'loading',
+  ).length;
+  /** Anything not in the edit yet, failed ones included (Retry / Remove first). */
+  const notInEdit = blocks.length;
   const laneTimeline = timeline ?? makingTimeline;
   const musicStart = timeline?.music.startSec ?? 0;
   const grid = useMemo(
@@ -1034,6 +1079,11 @@ export function EditVideoScreen(): ReactElement {
 
   // Best parts: its own page, the picked clip selected there.
   const openBestParts = (index: number | null): void => {
+    // Best parts compares every video: it waits until they're all in.
+    if (notInEdit > 0) {
+      showToast(t.adding.waiting(loadingCount > 0 ? loadingCount : notInEdit));
+      return;
+    }
     const clip = index === null ? null : clips[index];
     if (id) go({ name: 'bestParts', id, clipId: clip?.id ?? null });
   };
@@ -1230,7 +1280,7 @@ export function EditVideoScreen(): ReactElement {
     ready &&
     !makingView &&
     missing.length === 0 &&
-    pending.length === 0;
+    notInEdit === 0;
   const makingRef = useRef(makingView);
   useLayoutEffect(() => {
     makingRef.current = makingView;
@@ -1282,12 +1332,12 @@ export function EditVideoScreen(): ReactElement {
   // ── Filters, Effects, Text ──────────────────────────────────────────
   // Saving needs every clip's video and the edit on screen.
   const exportable = (): boolean =>
-    ready && missing.length === 0 && !opening && pending.length === 0;
+    ready && missing.length === 0 && !opening && notInEdit === 0;
   // The host's export(): Export opens as if the user pressed it, as soon as
   // it can (a call while the preview still loads waits for it).
   const [exportAsked, exportServed] = useExportAsked();
   // As exportable(), which can't run here: `opening` comes later.
-  const canExport = ready && missing.length === 0 && pending.length === 0;
+  const canExport = ready && missing.length === 0 && notInEdit === 0;
   useEffect(() => {
     if (!exportAsked || !canExport) return;
     exportServed();
@@ -1497,12 +1547,18 @@ export function EditVideoScreen(): ReactElement {
   const opening = !ready;
 
   // While making, only a spinner: the timeline shows the clips loading.
+  // While making: the first video's picture, a spinner over it (the
+  // timeline shows each video loading).
+  const firstPicture = blocks.find(b => b.thumbnail)?.thumbnail ?? null;
   const overlay = makingView ? (
-    <span
-      className={styles.spinner}
-      role="status"
-      aria-label={strings.making.loading}
-    />
+    <div className={styles.makingPoster}>
+      {firstPicture ? <img src={firstPicture} alt="" /> : null}
+      <span
+        className={styles.spinner}
+        role="status"
+        aria-label={strings.making.loading}
+      />
+    </div>
   ) : opening ? (
     <div className={styles.opening} role="status">
       <span className={styles.spinner} aria-hidden="true" />
@@ -1872,7 +1928,13 @@ export function EditVideoScreen(): ReactElement {
         redoLabel={t.menus.redo(stepText(redoStep))}
         onClose={requestClose}
         canExport={exportable()}
-        exportNote={pending.length > 0 ? t.exportPending : undefined}
+        exportNote={
+          loadingCount > 0
+            ? t.adding.waiting(loadingCount)
+            : notInEdit > 0
+            ? t.exportPending
+            : undefined
+        }
         exportHidden={trim !== null || speedOpen || tool !== null}
         onExport={actions.export}
       />
@@ -2400,9 +2462,13 @@ export function EditVideoScreen(): ReactElement {
               setTool({ kind: 'text', overlays, textId, note: null });
             }
           }}
-          pending={makingView ? makingBlocks : pending}
+          pending={blocks}
           nameOf={nameOf}
           onRetryPending={pid => {
+            if (pid.startsWith(INCOMING)) {
+              services.incoming.getState().retry(pid.slice(INCOMING.length));
+              return;
+            }
             adder.retryPending(pid).then(
               ok => {
                 if (ok) showToast(t.adding.added(1));
@@ -2410,7 +2476,11 @@ export function EditVideoScreen(): ReactElement {
               () => undefined,
             );
           }}
-          onRemovePending={pid => services.pending.getState().remove(pid)}
+          onRemovePending={pid =>
+            pid.startsWith(INCOMING)
+              ? services.incoming.getState().remove(pid.slice(INCOMING.length))
+              : services.pending.getState().remove(pid)
+          }
           selected={selected}
           onSelect={select}
           onMove={move}

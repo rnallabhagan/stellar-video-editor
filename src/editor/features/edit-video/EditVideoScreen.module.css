@@ -26,6 +26,28 @@
   grid-area: timeline;
 }
 
+/* Making: the first video's picture under a spinner. */
+.makingPoster {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.makingPoster img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.55;
+}
+
+.makingPoster .spinner {
+  position: relative;
+  margin-bottom: 0;
+}
+
 /* Opening: spinner, what's happening, a count. */
 .opening {
   display: grid;

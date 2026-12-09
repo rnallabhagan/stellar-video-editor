@@ -10,8 +10,8 @@ import {
 } from '../features/making-video/MakingVideoScreen';
 import { useStore } from 'zustand';
 import { useServices } from './servicesContext';
+import { waitingCount } from '../host/incoming';
 import { HostPickCover } from './HostPickCover';
-import { LoadingScreen } from './LoadingScreen';
 import { useDiscardAsk, useView } from './view';
 
 /** The screen for the current view, and "Discard this edit?" over it when asked. */
@@ -42,10 +42,12 @@ export function EditorScreens(): ReactElement {
 
 function Screen(): ReactElement {
   const view = useView();
-  const failed = useStore(useServices().maker, s => s.status === 'failed');
-  if (view.name === 'loading') {
-    return <LoadingScreen done={view.done} total={view.total} />;
-  }
+  const services = useServices();
+  // A video still downloading can still make the edit: the failure page
+  // waits until none is left (mount restarts the run when one arrives).
+  const stillLoading = useStore(services.incoming, s => waitingCount(s) > 0);
+  const failed =
+    useStore(services.maker, s => s.status === 'failed') && !stillLoading;
   if (view.name === 'bestParts') return <BestPartsScreen />;
   // A new edit opens Edit video at once: its clips load on the timeline
   // while they're analysed. Same slot either way, so Edit video stays

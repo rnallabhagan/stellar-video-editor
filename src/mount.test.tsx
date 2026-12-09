@@ -77,6 +77,52 @@ describe('createStellarEditor', () => {
       expect(String(error)).not.toContain('x.test');
     });
 
+    it('opens the timeline at once: a tile per video while it loads', async () => {
+      const host = document.createElement('div');
+      document.body.append(host);
+      const onClose = vi.fn();
+      let progress: ((fraction: number) => void) | undefined;
+      const editor = createStellarEditor(host, {
+        files: [
+          {
+            type: 'loader',
+            id: 'slow',
+            name: 'slow.mp4',
+            thumbnailUrl: 'https://host.test/slow.jpg',
+            load: (_signal, onProgress) => {
+              progress = onProgress;
+              return new Promise<Blob>(() => undefined); // still downloading
+            },
+          },
+          {
+            type: 'loader',
+            id: 'broken',
+            name: 'broken.mp4',
+            load: () => Promise.reject(new Error('offline')),
+          },
+        ],
+        onClose,
+      });
+      const find = (selector: string): Element | null =>
+        host.firstElementChild?.shadowRoot?.querySelector(selector) ?? null;
+      await waitFor(() =>
+        expect(find('[aria-label="Adding slow.mp4"]')).not.toBeNull(),
+      );
+      const tile = find('[aria-label="Adding slow.mp4"]');
+      expect(tile?.querySelector('img')?.getAttribute('src')).toBe(
+        'https://host.test/slow.jpg',
+      );
+      progress?.(0.45);
+      await waitFor(() => expect(tile?.textContent).toContain('Loading 45%'));
+      // The other one failed: its tile waits for Retry / Remove.
+      await waitFor(() =>
+        expect(find('[aria-label="Couldn’t read broken.mp4"]')).not.toBeNull(),
+      );
+      expect(onClose).not.toHaveBeenCalled();
+      editor.destroy();
+      host.remove();
+    });
+
     it('leaves out a video longer than maxDurationSec', async () => {
       const errors: EditorError[] = [];
       const onClose = vi.fn();

@@ -56,6 +56,12 @@ export type MakingActions = {
    * cancelled; a newer `start` replaces a running one.
    */
   start: (uris: readonly string[], options?: MakingOptions) => Promise<void>;
+  /**
+   * One more video for the run under way (it arrived while the others were
+   * read): it is read after them and joins the edit. False when reading is
+   * over (cutting, made, failed): add it to the edit another way.
+   */
+  add: (uri: string) => boolean;
   /** Stops reading. A save already under way may still finish. */
   cancel: () => void;
 };
@@ -68,6 +74,11 @@ export type MakingOptions = {
    * dragged); default by filming date.
    */
   order?: ClipOrder;
+  /**
+   * Where each video goes in the edit (lower first) when they arrive out of
+   * order (the host's downloads); default: the order they were read in.
+   */
+  rankOf?: (uri: string) => number;
 };
 
 export type MakingStore = MakingState & MakingActions;
@@ -123,18 +134,23 @@ export function createVideoMaker({
     /** Bumped by every start and cancel: an older run stops at its next step. */
     let run = 0;
 
+    /** The running read's ordering (start's rankOf). */
+    let rankOf: ((uri: string) => number) | null = null;
+    const lengthOf = (uri: string): Promise<number> =>
+      media.probe(uri).then(
+        info => info.durationSec,
+        () => 0,
+      );
+
     const read = async (uris: string[], mine: number): Promise<void> => {
       const live = (): boolean => run === mine;
-      const durations = await Promise.all(
-        uris.map(uri =>
-          media.probe(uri).then(
-            info => info.durationSec,
-            () => 0,
-          ),
-        ),
-      );
+      const durations = await Promise.all(uris.map(lengthOf));
       if (!live()) return;
-      set({ durations, startedAt: now() });
+      // Videos added while probing kept their place (0 until probed).
+      set(s => ({
+        durations: s.uris.map((_, i) => durations[i] ?? s.durations[i] ?? 0),
+        startedAt: now(),
+      }));
 
       let readingUri: string | null = null;
       const stopListening = media.onAnalyzeProgress(event => {
@@ -142,8 +158,17 @@ export function createVideoMaker({
           set({ current: event.progress });
       });
       const done: ClipSignals[] = [];
+      /** What's read so far, in the edit's order. */
+      const inOrder = (): ClipSignals[] =>
+        rankOf
+          ? [...done].sort(
+              (a, b) => (rankOf?.(a.uri) ?? 0) - (rankOf?.(b.uri) ?? 0),
+            )
+          : [...done];
       try {
-        for (const [index, uri] of uris.entries()) {
+        // get().uris grows when a video is added during the run (add).
+        for (let index = 0; index < get().uris.length; index++) {
+          const uri = get().uris[index];
           if (!live()) return;
           readingUri = uri;
           set({ current: 0 });
@@ -152,7 +177,7 @@ export function createVideoMaker({
             if (!live()) return;
             done.push(signals);
             // Re-cut with what's read so far: the picks show as they come.
-            edit.getState().setSignals([...done]);
+            edit.getState().setSignals(inOrder());
             set(s => ({ read: { ...s.read, [index]: signals } }));
           } catch (error) {
             if (!live()) return;
@@ -192,10 +217,14 @@ export function createVideoMaker({
     return {
       ...IDLE,
 
-      start: async (uris, { mode = 'reel', order = 'date' } = {}) => {
+      start: async (
+        uris,
+        { mode = 'reel', order = 'date', rankOf: rank } = {},
+      ) => {
         if (get().status === 'reading') media.cancelAnalysis();
         run += 1;
         const mine = run;
+        rankOf = rank ?? null;
         const picked = [...new Set(uris)]; // the same video picked twice counts once
         edit.getState().startNew(picked, [], mode, order);
         history.getState().clear(); // a new edit: the old steps don't apply
@@ -206,6 +235,31 @@ export function createVideoMaker({
           // Anything unexpected (the engine, the store): no edit came out.
           if (run === mine) set({ status: 'failed', failure: 'noneReadable' });
         }
+      },
+
+      add: uri => {
+        const s = get();
+        if (s.status !== 'reading') return false;
+        if (s.uris.includes(uri)) return true;
+        set({ uris: [...s.uris, uri], durations: [...s.durations, 0] });
+        // In the edit's list of videos too (the clip bin, saving).
+        const e = edit.getState();
+        const sources = [...e.sourceUris, uri];
+        if (rankOf) {
+          const rank = rankOf;
+          sources.sort((a, b) => rank(a) - rank(b));
+        }
+        edit.setState({ sourceUris: sources });
+        const mine = run;
+        void lengthOf(uri).then(sec => {
+          if (run !== mine) return;
+          set(now => ({
+            durations: now.uris.map((u, i) =>
+              u === uri ? sec : now.durations[i] ?? 0,
+            ),
+          }));
+        });
+        return true;
       },
 
       cancel: () => {

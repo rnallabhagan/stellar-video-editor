@@ -15,8 +15,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { EditorError } from '../../errors';
 
 export type EditorView =
-  /** Reading the host's videos (a loader or a URL takes a while). */
-  | { name: 'loading'; done: number; total: number }
+  /** A new edit being made: Edit video with its videos loading on the timeline. */
   | { name: 'making' }
   | { name: 'edit'; id: string }
   /** Edit video with the Speed tool open on a clip. */
@@ -70,7 +69,7 @@ export function createViewStore(initial: EditorView): ViewStoreApi {
 
 /** An edit is on screen: closing would lose it, so the user is asked first. */
 export function hasEdit(view: EditorView): boolean {
-  return view.name !== 'loading' && view.name !== 'making';
+  return view.name !== 'making';
 }
 
 /**

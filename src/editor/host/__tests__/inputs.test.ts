@@ -329,7 +329,36 @@ describe('readInput', () => {
       });
       expect(result).toEqual({ file: blob, name: 'Clip' });
       expect(load).toHaveBeenCalledTimes(1);
-      expect(load).toHaveBeenCalledWith(signal);
+      expect(load).toHaveBeenCalledWith(signal, expect.any(Function));
+    });
+
+    it('reports progress from onProgress and from a Response body', async () => {
+      const seen: number[] = [];
+      const own = vi.fn<LoaderLoad>((_signal, onProgress) => {
+        onProgress?.(0.5);
+        return Promise.resolve(new Blob(['abc']));
+      });
+      await readInput(loader(own), {
+        signal: live(),
+        maxFileSizeBytes: MAX,
+        onProgress: f => seen.push(f),
+      });
+      expect(seen).toEqual([0.5, 1]);
+
+      seen.length = 0;
+      const body = new Response('abcdef', {
+        headers: { 'content-length': '6', 'content-type': 'video/mp4' },
+      });
+      const result = await readInput(
+        loader(() => Promise.resolve(body)),
+        {
+          signal: live(),
+          maxFileSizeBytes: MAX,
+          onProgress: f => seen.push(f),
+        },
+      );
+      expect(result.file.size).toBe(6);
+      expect(seen.at(-1)).toBe(1);
     });
 
     it('rejects a result that is not a Blob', async () => {

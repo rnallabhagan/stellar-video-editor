@@ -1,3 +1,4 @@
+import { createIncomingStore, type IncomingStoreApi } from '../host/incoming';
 import { createClipAdder, type ClipAdder } from 'stellar-core/editing/addClips';
 import {
   createClipCommands,
@@ -157,6 +158,11 @@ export type Services = {
   projectService: ProjectService;
   /** The host's videos in the order passed, with names and thumbnails. */
   chosen: HostClipsStoreApi;
+  /**
+   * The host's videos from the moment the editor opens, while they load:
+   * placeholders on the timeline until each is read and handed to the edit.
+   */
+  incoming: IncomingStoreApi;
   /**
    * Asks the host for more videos (Add clips) and adds them to the media
    * library; null when the host can't hand any over.
@@ -329,6 +335,7 @@ export function createServices(
     analysis,
     projectService,
     chosen: createHostClips(),
+    incoming: createIncomingStore(),
     requestVideos: options.requestVideos ?? null,
     requestMusic: options.requestMusic ?? null,
     deliverExport: options.deliverExport ?? null,

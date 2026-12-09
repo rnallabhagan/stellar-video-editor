@@ -56,7 +56,17 @@ export function resolveLimits(limits?: InputLimits): Required<InputLimits> {
 }
 
 /** One validated input, normalised. `hostId`: the id the host gave it, if any. */
-export type HostInput = HostInputKind & { hostId?: string };
+export type HostInput = HostInputKind & { hostId?: string } & InputHints;
+
+/** What the host told about a video before it is read (all optional). */
+export type InputHints = {
+  /** Shown on the video's placeholder while it loads. */
+  thumbnailUrl?: string;
+  /** Its length, seconds, until the editor reads it. */
+  durationSec?: number;
+  /** Its size in bytes: download progress when the response has no length. */
+  sizeBytes?: number;
+};
 
 type HostInputKind =
   | { kind: 'blob'; id: string; index: number; name: string; file: Blob }
@@ -68,7 +78,6 @@ type HostInputKind =
       url: string;
       headers?: UrlInput['headers'];
       credentials: RequestCredentials;
-      sizeBytes?: number;
     }
   | {
       kind: 'loader';
@@ -93,6 +102,19 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 function isAllowedUrl(url: URL): boolean {
   if (url.protocol === 'https:' || url.protocol === 'blob:') return true;
   return url.protocol === 'http:' && LOCAL_HOSTS.has(url.hostname);
+}
+
+/**
+ * A picture URL the editor may show in an <img>: anything that parses as a
+ * URL except `javascript:` (app web views use their own schemes, such as
+ * `capacitor:`; an <img> never runs a script).
+ */
+function isPictureUrl(raw: string): boolean {
+  try {
+    return new URL(raw).protocol !== 'javascript:';
+  } catch {
+    return false;
+  }
 }
 
 /** The URL's last non-empty path segment, decoded when possible. */
@@ -169,11 +191,59 @@ export function validateInputs(
 
   return files.map((input: unknown, index): HostInput => {
     const one = readOne(input, index);
-    if (isRecord(input) && typeof input.id === 'string') {
-      return { ...one, hostId: input.id };
+    if (!isRecord(input)) return one;
+    const hints = hintsOf(input, index, one.id);
+    if (
+      hints.sizeBytes !== undefined &&
+      hints.sizeBytes > limits.maxFileSizeBytes
+    ) {
+      throw tooLarge(index, one.id);
     }
-    return one;
+    return typeof input.id === 'string'
+      ? { ...one, ...hints, hostId: input.id }
+      : { ...one, ...hints };
   });
+
+  /** thumbnailUrl, durationSec and sizeBytes, checked. */
+  function hintsOf(
+    input: Record<string, unknown>,
+    index: number,
+    inputId: string,
+  ): InputHints {
+    const invalid = (reason: string): EditorError =>
+      new EditorError('E_INVALID_INPUT', `${label(index)}: ${reason}`, {
+        inputId,
+      });
+    const hints: InputHints = {};
+    const { thumbnailUrl, durationSec, sizeBytes } = input;
+    if (thumbnailUrl !== undefined) {
+      if (!nonEmptyString(thumbnailUrl) || !isPictureUrl(thumbnailUrl)) {
+        throw invalid('thumbnailUrl must be a URL.');
+      }
+      hints.thumbnailUrl = thumbnailUrl;
+    }
+    if (durationSec !== undefined) {
+      if (
+        typeof durationSec !== 'number' ||
+        !Number.isFinite(durationSec) ||
+        durationSec <= 0
+      ) {
+        throw invalid('durationSec must be a positive number.');
+      }
+      hints.durationSec = durationSec;
+    }
+    if (sizeBytes !== undefined) {
+      if (
+        typeof sizeBytes !== 'number' ||
+        !Number.isFinite(sizeBytes) ||
+        sizeBytes < 0
+      ) {
+        throw invalid('sizeBytes must be a non-negative number.');
+      }
+      hints.sizeBytes = sizeBytes;
+    }
+    return hints;
+  }
 
   function readOne(input: unknown, index: number): HostInputKind {
     if (input instanceof Blob) {
@@ -223,18 +293,6 @@ export function validateInputs(
         if (!isAllowedUrl(url)) throw invalid('url must use https: or blob:.');
         const headers = input.headers as UrlInput['headers'];
         const credentials = (input.credentials ?? 'omit') as RequestCredentials;
-        const sizeBytes = input.sizeBytes;
-        if (
-          sizeBytes !== undefined &&
-          (typeof sizeBytes !== 'number' ||
-            !Number.isFinite(sizeBytes) ||
-            sizeBytes < 0)
-        ) {
-          throw invalid('sizeBytes must be a non-negative number.');
-        }
-        if (sizeBytes !== undefined && sizeBytes > limits.maxFileSizeBytes) {
-          throw tooLarge(index, id);
-        }
         const result: HostInputKind = {
           kind: 'url',
           id,
@@ -244,7 +302,6 @@ export function validateInputs(
           credentials,
         };
         if (headers !== undefined) result.headers = headers;
-        if (sizeBytes !== undefined) result.sizeBytes = sizeBytes;
         return result;
       }
 
@@ -266,6 +323,43 @@ export function validateInputs(
         throw invalid('unknown input type.');
     }
   }
+}
+
+/** A download went past the size limit (readBody stops at once). */
+class TooLarge extends Error {}
+
+/**
+ * A response's body as a Blob, read in chunks so [onProgress] can follow
+ * it: received ÷ [totalBytes] (Content-Length, or the host's sizeBytes).
+ * Stops with TooLarge as soon as it passes [maxBytes].
+ */
+async function readBody(
+  response: Response,
+  totalBytes: number | undefined,
+  maxBytes: number,
+  onProgress: (fraction: number) => void,
+): Promise<Blob> {
+  const type = response.headers.get('Content-Type') ?? '';
+  if (!response.body) return response.blob();
+  const reader = response.body.getReader();
+  const parts: Uint8Array[] = [];
+  let received = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      received += value.byteLength;
+      if (received > maxBytes) throw new TooLarge();
+      if (totalBytes !== undefined && totalBytes > 0) {
+        onProgress(received / totalBytes);
+      }
+    }
+  } catch (error) {
+    reader.cancel().catch(() => undefined);
+    throw error;
+  }
+  return new Blob(parts as BlobPart[], { type });
 }
 
 /** Resolves with the promise, or rejects with E_CANCELLED as soon as the signal aborts. */
@@ -304,9 +398,13 @@ export async function readInput(
     maxFileSizeBytes: number;
     fetchFn?: typeof fetch;
     noun?: InputNoun;
+    /** Download progress, 0–1 (reaches 1 once the file is in). */
+    onProgress?: (fraction: number) => void;
   },
 ): Promise<{ file: MediaBlob; name: string }> {
   const { signal, maxFileSizeBytes } = options;
+  const progress = (fraction: number): void =>
+    options.onProgress?.(Math.min(1, Math.max(0, fraction)));
   const inputId = input.id;
   const noun = options.noun ?? 'Video';
   const which = labelFor(noun)(input.index);
@@ -330,24 +428,46 @@ export async function readInput(
 
   switch (input.kind) {
     case 'blob':
+      progress(1);
       return { file: input.file, name: input.name };
 
     case 'loader': {
-      let file: unknown;
+      let loaded: unknown;
       try {
-        file = await guard(Promise.resolve().then(() => input.load(signal)));
+        loaded = await guard(
+          Promise.resolve().then(() => input.load(signal, progress)),
+        );
       } catch (error) {
         if (signal.aborted) throw cancelled();
         throw noAccess(`the host could not load the ${thing}.`, error);
       }
-      if (!(file instanceof Blob)) {
+      let file: Blob;
+      if (loaded instanceof Blob) {
+        file = loaded;
+      } else if (loaded instanceof Response) {
+        // The host handed its download over: read it here, with progress.
+        if (!loaded.ok) {
+          loaded.body?.cancel().catch(() => undefined);
+          throw noAccess(`the server answered HTTP ${loaded.status}.`);
+        }
+        try {
+          file = await guard(
+            readBody(loaded, input.sizeBytes, maxFileSizeBytes, progress),
+          );
+        } catch (error) {
+          if (signal.aborted) throw cancelled();
+          if (error instanceof TooLarge) throw tooLarge();
+          throw noAccess(`the ${thing} could not be downloaded.`, error);
+        }
+      } else {
         throw new EditorError(
           'E_INVALID_INPUT',
-          `${which}: load did not return a Blob.`,
+          `${which}: load did not return a Blob or a Response.`,
           { inputId },
         );
       }
       if (file.size > maxFileSizeBytes) throw tooLarge();
+      progress(1);
       return { file, name: input.name };
     }
 
@@ -386,6 +506,8 @@ export async function readInput(
           reader.close?.();
           throw tooLarge();
         }
+        // Read in pieces as it's needed: nothing to wait for now.
+        progress(1);
         // A <video> element can play the URL itself only without headers.
         const playable = input.headers === undefined ? input.url : null;
         return {
@@ -413,12 +535,21 @@ export async function readInput(
       }
       let file: Blob;
       try {
-        file = await guard(response.blob());
+        file = await guard(
+          readBody(
+            response,
+            Number.isFinite(length) && length > 0 ? length : input.sizeBytes,
+            maxFileSizeBytes,
+            progress,
+          ),
+        );
       } catch (error) {
         if (signal.aborted) throw cancelled();
+        if (error instanceof TooLarge) throw tooLarge();
         throw noAccess(`the ${thing} could not be downloaded.`, error);
       }
       if (file.size > maxFileSizeBytes) throw tooLarge();
+      progress(1);
       return { file, name: input.name };
     }
   }

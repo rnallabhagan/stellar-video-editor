@@ -16,8 +16,6 @@ export const strings = {
     audio: 'Choosing music from your library…',
     cancel: 'Cancel',
   },
-  loadingVideos: (done: number, total: number): string =>
-    `Loading video ${Math.min(done + 1, total)} of ${total}`,
   making: {
     loading: 'Loading your edit',
     failedTitle: 'Couldn’t make the video',
@@ -79,6 +77,12 @@ export const strings = {
         ` ${n} ${n === 1 ? 'was' : 'were'} already in this edit.`,
       allSame: 'Those videos are already in this edit.',
       pendingLabel: (name: string): string => `Adding ${name}`,
+      loading: (progress: number | null): string =>
+        progress === null
+          ? 'Loading…'
+          : `Loading ${Math.round(progress * 100)}%`,
+      waiting: (n: number): string =>
+        `Waiting for ${n} ${n === 1 ? 'video' : 'videos'}…`,
       pendingFailed: (name: string): string => `Couldn’t read ${name}`,
       failedShort: 'Couldn’t read it',
       retry: (name: string): string => `Try ${name} again`,
