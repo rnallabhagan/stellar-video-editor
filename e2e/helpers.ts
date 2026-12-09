@@ -21,8 +21,8 @@ export type InputSpec = (
       kind: 'loader';
       path: string;
       id?: string;
-      /** Handed over as a slow Response (about 320 KB/s). */
-      trickle?: boolean;
+      /** Handed over as a slow Response: about 320 KB/s, or N KB per 100 ms. */
+      trickle?: boolean | number;
     }
 ) &
   SongSpec;

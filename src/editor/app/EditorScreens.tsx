@@ -48,15 +48,25 @@ function Screen(): ReactElement {
   const stillLoading = useStore(services.incoming, s => waitingCount(s) > 0);
   const failed =
     useStore(services.maker, s => s.status === 'failed') && !stillLoading;
-  if (view.name === 'bestParts') return <BestPartsScreen />;
+  const running = useStore(
+    services.maker,
+    s => s.status === 'reading' || s.status === 'finishing',
+  );
   // A new edit opens Edit video at once: its clips load on the timeline
-  // while they're analysed. Same slot either way, so Edit video stays
-  // mounted when the edit is made.
+  // while they're analysed, and it shows (and plays) once the first video
+  // is in. The run stays mounted until the others are read, whichever page
+  // is open; Edit video keeps its slot when the edit is made.
   const making = view.name === 'making';
   return (
     <>
-      {making ? <MakingRun /> : null}
-      {making && failed ? <MakingFailed /> : <EditVideoScreen />}
+      {making || running ? <MakingRun /> : null}
+      {view.name === 'bestParts' ? (
+        <BestPartsScreen />
+      ) : making && failed ? (
+        <MakingFailed />
+      ) : (
+        <EditVideoScreen />
+      )}
     </>
   );
 }

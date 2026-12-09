@@ -324,6 +324,14 @@ export function createServices(
   });
   const resolveMediaFile = (uri: string): Promise<MediaBlob> =>
     isBundled(uri) ? fetchBundled(uri) : mediaLibrary.resolve(uri);
+  const adder = createClipAdder({
+    edit,
+    history,
+    analysis,
+    pending,
+    media,
+    mode: () => editingMode.getState().mode,
+  });
   return {
     mediaLibrary,
     media,
@@ -345,14 +353,7 @@ export function createServices(
     history,
     commands: createEditCommands({ edit, history }),
     clips: createClipCommands({ edit, history }),
-    adder: createClipAdder({
-      edit,
-      history,
-      analysis,
-      pending,
-      media,
-      mode: () => editingMode.getState().mode,
-    }),
+    adder,
     pending,
     exportPrefs: createExportPrefsStore(),
     analysis,
@@ -372,6 +373,8 @@ export function createServices(
       edit,
       history,
       projects: projectService,
+      // Videos read after the user changed the shown edit join it in place.
+      join: signals => void adder.join(signals),
     }),
     advanced,
     editingMode,

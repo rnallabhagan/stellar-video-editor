@@ -44,6 +44,15 @@ type Options = {
    * measured after the first paint) neither reloads the edit nor is missed.
    */
   autoplay: boolean;
+  /**
+   * Where the playhead goes when the edit changes (before's clips, after's,
+   * the playhead's edit second); without it, the same edit second.
+   */
+  follow?: (
+    before: Timeline['clips'],
+    after: Timeline['clips'],
+    at: number,
+  ) => number;
 };
 
 /** The browser lets a page make sound once someone has clicked or typed on it. */
@@ -62,15 +71,20 @@ export function useEditPlayer({
   timeline,
   makePlayer,
   autoplay,
+  follow,
 }: Options): EditPlayer {
   const playerRef = useRef<WebPlayer | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const loads = useRef(0);
   const shownOnce = useRef(false);
   const autoplayRef = useRef(autoplay);
+  const followRef = useRef(follow);
   useLayoutEffect(() => {
     autoplayRef.current = autoplay;
+    followRef.current = follow;
   });
+  /** The edit the player has (for `follow`). */
+  const shown = useRef<Timeline | null>(null);
   const seekTarget = useRef<number | null>(null);
   const seeking = useRef(false);
   /** Playing as asked for (a play may still be waiting in the queue). */
@@ -153,7 +167,12 @@ export function useEditPlayer({
     run(async player => {
       if (mine !== loads.current) return; // a newer edit is on its way
       const wasPlaying = player.playing;
-      const at = player.position();
+      const was = shown.current;
+      const at =
+        was && followRef.current
+          ? followRef.current(was.clips, timeline.clips, player.position())
+          : player.position();
+      shown.current = timeline;
       // A reload shows the new edit where the playhead was, straight away
       // (seeking to it afterwards drew the first clip in between).
       const { durationSec: length } = await player.load(timeline, at);

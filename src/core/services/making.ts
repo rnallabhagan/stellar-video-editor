@@ -4,7 +4,7 @@ import type { EditStoreApi } from '../state/editStore';
 import type { HistoryStoreApi } from '../state/historyStore';
 import type { StellarMediaErrorCode } from '../types/media';
 import type { ClipSignals } from '../types/signals';
-import type { ClipOrder, EditMode } from '../types/timeline';
+import type { Aspect, ClipOrder, EditMode } from '../types/timeline';
 import { overallProgress } from '../utils/analyzingProgress';
 import type { AnalysisService } from './analysis';
 import type { ProjectService } from './projects';
@@ -44,6 +44,12 @@ export type MakingState = {
   startedAt: number | null;
   failure: MakingFailure | null;
   /**
+   * The edit has clips (the first video is in): it can be shown and played
+   * while the others are still read. Until the user changes it, each video
+   * read re-cuts it; after that, each one joins it in place (`join`).
+   */
+  shown: boolean;
+  /**
    * The saved project once made; null when saving failed (the edit is
    * still open in the edit store, it just isn't in Recent edits).
    */
@@ -81,6 +87,11 @@ export type MakingOptions = {
    * order (the host's downloads); default: the order they were read in.
    */
   rankOf?: (uri: string) => number;
+  /**
+   * The edit's shape (the host's): kept through every re-cut, where the
+   * shape otherwise follows the clips read so far.
+   */
+  aspect?: Aspect;
 };
 
 export type MakingStore = MakingState & MakingActions;
@@ -95,6 +106,12 @@ export type MakingDeps = {
   edit: EditStoreApi;
   history: HistoryStoreApi;
   projects: Pick<ProjectService, 'saveCurrentEditQuietly'>;
+  /**
+   * Puts a video's highlights into the edit as it is (one Undo step),
+   * for videos read after the user changed the shown edit. Without it the
+   * edit is always re-cut.
+   */
+  join?: (signals: ClipSignals) => void;
   /** Clock (tests pass their own). */
   now?: () => number;
 };
@@ -111,6 +128,7 @@ const IDLE: MakingState = {
   lastErrorCode: null,
   startedAt: null,
   failure: null,
+  shown: false,
   projectId: null,
 };
 
@@ -141,6 +159,7 @@ export function createVideoMaker({
   edit,
   history,
   projects,
+  join,
   now = Date.now,
 }: MakingDeps): MakingStoreApi {
   return createStore<MakingStore>()((set, get) => {
@@ -149,6 +168,8 @@ export function createVideoMaker({
 
     /** The running read's ordering (start's rankOf). */
     let rankOf: ((uri: string) => number) | null = null;
+    /** The running read's shape (start's aspect), if fixed. */
+    let shape: Aspect | null = null;
     const lengthOf = (uri: string): Promise<number> =>
       media.probe(uri).then(
         info => info.durationSec,
@@ -183,6 +204,27 @@ export function createVideoMaker({
           delete reading[index];
           return { ...change, reading, doneCount: s.doneCount + 1 };
         });
+      /** The edit as the last re-cut left it: anything else is the user's. */
+      let lastCut: unknown = null;
+      /** The user changed the shown edit: later videos join it in place. */
+      let joining = false;
+      const take = (signals: ClipSignals): void => {
+        done.push(signals);
+        const e = edit.getState();
+        if (!joining && lastCut !== null && e.timeline !== lastCut && join) {
+          joining = true;
+        }
+        if (joining && join) {
+          join(signals);
+          return;
+        }
+        // Re-cut with what's read so far: the picks show as they come.
+        e.setSignals(inOrder());
+        if (shape) edit.getState().setAspect(shape);
+        const cut = edit.getState().timeline;
+        lastCut = cut;
+        if (!get().shown && cut && cut.clips.length > 0) set({ shown: true });
+      };
       /** Index of the next clip to read. */
       let next = 0;
       let stopped = false;
@@ -196,9 +238,7 @@ export function createVideoMaker({
           try {
             const { signals } = await analysis.analyzeWithCache(uri);
             if (!live()) return;
-            done.push(signals);
-            // Re-cut with what's read so far: the picks show as they come.
-            edit.getState().setSignals(inOrder());
+            take(signals);
             finish(index, { read: { ...get().read, [index]: signals } });
           } catch (error) {
             if (!live()) return;
@@ -250,12 +290,13 @@ export function createVideoMaker({
 
       start: async (
         uris,
-        { mode = 'reel', order = 'date', rankOf: rank } = {},
+        { mode = 'reel', order = 'date', rankOf: rank, aspect } = {},
       ) => {
         if (get().status === 'reading') media.cancelAnalysis();
         run += 1;
         const mine = run;
         rankOf = rank ?? null;
+        shape = aspect ?? null;
         const picked = [...new Set(uris)]; // the same video picked twice counts once
         edit.getState().startNew(picked, [], mode, order);
         history.getState().clear(); // a new edit: the old steps don't apply

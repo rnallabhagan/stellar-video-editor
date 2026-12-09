@@ -61,6 +61,12 @@ export type ClipAdder = {
    * (the tile stays, failed).
    */
   addPending: (id: string, uri: string) => Promise<number | null>;
+  /**
+   * A video already read (the making run's, once the user changed the
+   * edit): its highlights join the edit in place (one Undo step). Returns
+   * how many moments joined.
+   */
+  join: (signals: ClipSignals) => number;
 };
 
 export function createClipAdder({
@@ -167,19 +173,18 @@ export function createClipAdder({
     }
   };
 
-  const readOne = async (uri: string, id?: string): Promise<number | null> => {
-    const r = await analyse(uri, id).catch(() => null);
-    if (!r) return null;
+  /** Puts a read video's highlights in (one Undo step); how many joined. */
+  const join = (signals: ClipSignals): number => {
     const now = edit.getState();
     const timeline = now.timeline;
-    if (!timeline || now.signals.some(x => x.uri === uri)) return 0;
-    const order = [...now.signals.map(x => x.uri), uri];
-    const { clips, added } = withMoments(timeline.clips, [r.signals], order);
+    if (!timeline || now.signals.some(x => x.uri === signals.uri)) return 0;
+    const order = [...now.signals.map(x => x.uri), signals.uri];
+    const { clips, added } = withMoments(timeline.clips, [signals], order);
     if (added === 0) return 0;
     history
       .getState()
       .change(
-        () => edit.getState().addSources([r.signals], clips),
+        () => edit.getState().addSources([signals], clips),
         '',
         Date.now(),
         { action: 'add' },
@@ -187,7 +192,13 @@ export function createClipAdder({
     return added;
   };
 
+  const readOne = async (uri: string, id?: string): Promise<number | null> => {
+    const r = await analyse(uri, id).catch(() => null);
+    return r ? join(r.signals) : null;
+  };
+
   return {
+    join,
     async addVideos(uris, onRead) {
       const s = edit.getState();
       if (!s.timeline) return { added: 0, unreadable: 0 };

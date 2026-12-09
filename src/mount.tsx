@@ -112,18 +112,6 @@ function applyConfig(services: Services, config: EditorConfig): void {
   if (config.frameRate) {
     prefs.setFps(config.frameRate === 'auto' ? 'clips' : config.frameRate);
   }
-  const aspect = config.aspect;
-  if (aspect && aspect !== 'auto') {
-    // The shape follows the clips while they're read; the host's wins once made.
-    const stop = services.maker.subscribe(state => {
-      if (state.status === 'made') {
-        stop();
-        services.edit.getState().setAspect(aspect);
-      } else if (state.status === 'failed' || state.status === 'cancelled') {
-        stop();
-      }
-    });
-  }
 }
 
 /** A signal that aborts when either one does. */
@@ -484,6 +472,11 @@ export function createStellarEditor(
     order: 'given' as const,
     mode: config.type ?? 'reel',
     rankOf,
+    // The host's shape holds from the first cut (the user may change it
+    // while the other videos are still read).
+    ...(config.aspect && config.aspect !== 'auto'
+      ? { aspect: config.aspect }
+      : {}),
   };
   let started = false;
   /** Read while the edit was being cut and saved: added once it is made. */

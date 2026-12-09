@@ -218,6 +218,30 @@ test.describe('other inputs', () => {
     await editorReady(page);
   });
 
+  test('Play works while another video is still coming in; Export waits', async ({
+    page,
+  }) => {
+    await mount(page, [
+      files[0],
+      { kind: 'loader', path: VIDEOS.c.path, trickle: 8 },
+    ]);
+    const slow = page.getByRole('group', { name: /^Adding / });
+    // The first video is in: Play turns on with the other still on its way.
+    const play = page.getByRole('button', { name: 'Play' }).first();
+    await expect(play).toBeEnabled({ timeout: 30_000 });
+    await expect(slow).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /^Export/ }).first(),
+    ).toBeDisabled();
+    await play.click();
+    await expect(
+      page.getByRole('button', { name: 'Pause' }).first(),
+    ).toBeVisible();
+    // The slow one joins; the edit can then be saved.
+    await editorReady(page);
+    await expect(slow).toHaveCount(0);
+  });
+
   test('file, URL and loader inputs in one edit, exported', async ({
     page,
   }) => {

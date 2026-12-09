@@ -33,7 +33,7 @@ import {
   setClipSpeed,
   stepFrameZoom,
 } from 'stellar-core/engine/clipTools';
-import { clipStarts } from 'stellar-core/editing/clipCommands';
+import { clipStarts, playheadAfter } from 'stellar-core/editing/clipCommands';
 import { relayout } from 'stellar-core/engine/edit';
 import {
   effectOf,
@@ -413,8 +413,9 @@ export function EditVideoScreen(): ReactElement {
   );
   // Placeholders on the timeline for the videos not in the edit yet: the
   // host's still downloading ("45% Loading") or failed (Retry / Remove),
-  // and, while the edit is made, the ones being analysed; once it's made,
-  // the ones Add clips is reading (services.pending).
+  // and the ones being analysed: the run's (before the edit shows and while
+  // it keeps reading into it) and the ones Add clips is reading
+  // (services.pending).
   const incomingVideos = useStore(services.incoming, s => s.videos);
   const chosenClips = useStore(services.chosen, s => s.clips);
   const blocksWithoutStills = useMemo<PendingClip[]>(() => {
@@ -429,13 +430,11 @@ export function EditVideoScreen(): ReactElement {
       status: v.status === 'failed' ? 'failed' : 'reading',
       stage: 'loading',
     });
-    if (!makingView) {
-      return [
-        ...pending.map(p => ({ ...p, thumbnail: hostThumb(p.uri) })),
-        ...incomingVideos.filter(v => v.status !== 'handed').map(notIn),
-      ];
-    }
     const states = clipStates(making);
+    /** The run is still reading videos into the shown edit. */
+    const runReading =
+      !makingView &&
+      (making.status === 'reading' || making.status === 'finishing');
     const analysing = (
       uri: string,
       name?: string,
@@ -444,6 +443,7 @@ export function EditVideoScreen(): ReactElement {
       const i = making.uris.indexOf(uri);
       const state = i >= 0 ? states[i] : 'pending';
       if (state === 'skipped') return []; // left out of the edit
+      if (!makingView && (i < 0 || state === 'done')) return []; // in the edit
       return [
         {
           id: `making:${uri}`,
@@ -466,14 +466,24 @@ export function EditVideoScreen(): ReactElement {
       ];
     };
     // Videos the editor was handed directly (no host loading): the run's own.
-    if (incomingVideos.length === 0) {
-      return making.uris.flatMap(uri => analysing(uri));
-    }
-    return incomingVideos.flatMap(v =>
-      v.status === 'handed' && v.uri
-        ? analysing(v.uri, v.name, v.progress)
-        : [notIn(v)],
-    );
+    const runs =
+      incomingVideos.length === 0
+        ? making.uris.flatMap(uri => analysing(uri))
+        : incomingVideos.flatMap(v =>
+            v.status === 'handed' && v.uri
+              ? analysing(v.uri, v.name, v.progress)
+              : [notIn(v)],
+          );
+    if (makingView) return runs;
+    // The edit shows: the run's videos still being read (in the host's
+    // order with the downloads), then the ones Add clips is reading.
+    const fromRun = runReading
+      ? runs
+      : incomingVideos.filter(v => v.status !== 'handed').map(notIn);
+    return [
+      ...fromRun,
+      ...pending.map(p => ({ ...p, thumbnail: hostThumb(p.uri) })),
+    ];
   }, [makingView, making, incomingVideos, chosenClips, pending]);
   // A frame of each read video that has no picture from the host.
   const blockStillRequests = blocksWithoutStills
@@ -570,9 +580,10 @@ export function EditVideoScreen(): ReactElement {
     host,
     timeline: playerTimeline,
     makePlayer: services.makePlayer,
-    // Never plays by itself: the edit opens paused on its first frame,
-    // and Play waits until everything has loaded.
+    // Never plays by itself: the edit opens paused on its first frame.
     autoplay: false,
+    // A clip that joins before the playhead keeps the same picture on.
+    follow: playheadAfter,
   });
 
   // Saved to Recent edits once changes settle (not on opening).
@@ -1267,14 +1278,13 @@ export function EditVideoScreen(): ReactElement {
     speedKeyRef.current = speedKey;
     cutKeyRef.current = cutKey;
   });
-  // Play waits for everything: the edit made, its videos readable, the
-  // videos being added done, and the player loaded.
+  // Play works once the edit has clips, its videos are readable and the
+  // player has loaded it. Videos still loading, being analysed or failed
+  // don't hold it back: the preview plays what's in, and each video that
+  // comes in joins it where it goes, playing on (only Export and Best
+  // parts wait for them).
   const canPlay =
-    player.status === 'ready' &&
-    ready &&
-    !makingView &&
-    missing.length === 0 &&
-    notInEdit === 0;
+    player.status === 'ready' && ready && !makingView && missing.length === 0;
   const makingRef = useRef(makingView);
   useLayoutEffect(() => {
     makingRef.current = makingView;

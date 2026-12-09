@@ -121,6 +121,32 @@ export function clipIndexAtSec(
   return Math.max(0, clips.length - 1);
 }
 
+/**
+ * Where the playhead goes when the edit changes under it: when clips were
+ * only put in (every clip before is still there, unchanged, in the same
+ * order), it stays on the same frame of the same clip, so a video joining
+ * before it doesn't change the picture. Any other change keeps [at].
+ */
+export function playheadAfter(
+  before: readonly TimelineClip[],
+  after: readonly TimelineClip[],
+  at: number,
+): number {
+  if (before.length === 0 || after.length <= before.length) return at;
+  const places: number[] = [];
+  let j = 0;
+  for (const clip of before) {
+    while (j < after.length && after[j].id !== clip.id) j += 1;
+    if (j === after.length) return at;
+    if (Math.abs(editSecOf(after[j]) - editSecOf(clip)) > 1e-6) return at;
+    places.push(j);
+    j += 1;
+  }
+  const i = clipIndexAtSec(before, at);
+  const offset = at - clipStarts(before)[i];
+  return clipStarts(after)[places[i]] + offset;
+}
+
 const defaultId = (): string =>
   `u${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 

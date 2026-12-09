@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactElement } from 'react';
 import { useStore } from 'zustand';
-import { useViewActions } from '../../app/view';
+import { useView, useViewActions } from '../../app/view';
 import { useServices } from '../../app/servicesContext';
 import { makingError } from '../../host/errorCodes';
 import { strings } from '../../i18n/en';
@@ -14,24 +14,31 @@ const t = strings.making;
 
 /**
  * The run behind a new edit, while Edit video shows its clips loading:
- * keeps the screen awake, opens the edit once it's made, closes the editor
- * when cancelled, and stops the run when the editor goes away. Draws nothing.
+ * keeps the screen awake, opens the edit as soon as it has clips (the
+ * other videos keep being read into it), closes the editor when cancelled
+ * before that, and stops the run when the editor goes away. Draws nothing.
  */
 export function MakingRun(): null {
   const { go, close } = useViewActions();
   const { maker } = useServices();
+  const making = useView().name === 'making';
   const status = useStore(maker, s => s.status);
+  const shown = useStore(maker, s => s.shown);
   const projectId = useStore(maker, s => s.projectId);
   useWakeLock(status === 'reading' || status === 'finishing');
 
-  // Where the run goes next: the edit, or out of the editor.
+  // Where the run goes next: the edit, or out of the editor. Once the edit
+  // shows, it has its own address (the unsaved one until it's saved).
   useEffect(() => {
+    if (!making) return;
     if (status === 'made') {
       go({ name: 'edit', id: projectId ?? UNSAVED_ID }, { replace: true });
+    } else if (shown && (status === 'reading' || status === 'finishing')) {
+      go({ name: 'edit', id: UNSAVED_ID }, { replace: true });
     } else if (status === 'cancelled') {
       close({ reason: 'cancelled' });
     }
-  }, [status, projectId, go, close]);
+  }, [making, status, shown, projectId, go, close]);
 
   // Leaving any way (Close, the host unmounting) stops the run. React's dev
   // check mounts twice; a microtask lets the second mount keep it going.

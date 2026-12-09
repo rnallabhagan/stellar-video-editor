@@ -68,14 +68,17 @@ async function toInput(spec) {
           harness.loads += 1;
           const response = await fetch(spec.path, { signal });
           if (!spec.trickle) return response.blob();
-          // A slow download handed over as a Response: about 32 KB every
-          // 100 ms, so the editor can analyse while it comes in.
+          // A slow download handed over as a Response: about 32 KB (or
+          // `trickle` KB) every 100 ms, so the editor can analyse while it
+          // comes in.
+          const step =
+            (typeof spec.trickle === 'number' ? spec.trickle : 32) * 1024;
           const bytes = new Uint8Array(await response.arrayBuffer());
           let at = 0;
           const body = new ReadableStream({
             async pull(controller) {
               await new Promise(r => setTimeout(r, 100));
-              const next = bytes.subarray(at, at + 32 * 1024);
+              const next = bytes.subarray(at, at + step);
               at += next.byteLength;
               controller.enqueue(next.slice());
               if (at >= bytes.length) controller.close();

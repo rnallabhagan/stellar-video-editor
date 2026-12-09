@@ -6,6 +6,7 @@ import {
   clipIndexAtSec,
   clipStarts,
   createClipCommands,
+  playheadAfter,
 } from '../clipCommands';
 
 const footage = [0, 1, 2].map(i =>
@@ -43,6 +44,40 @@ describe('clip positions', () => {
     expect(clipIndexAtSec(clips(), 0)).toBe(0);
     expect(clipIndexAtSec(clips(), starts[1])).toBe(1);
     expect(clipIndexAtSec(clips(), total() + 5)).toBe(clips().length - 1);
+  });
+});
+
+describe('the playhead when the edit changes', () => {
+  it('stays on the same frame when a clip is put in before it', () => {
+    const before = clips();
+    const at = clipStarts(before)[1] + 0.4; // inside the 2nd clip
+    const joined = { ...before[0], id: 'joined' };
+    const after = [joined, ...before];
+    expect(playheadAfter(before, after, at)).toBeCloseTo(
+      clipStarts(after)[2] + 0.4,
+      6,
+    );
+  });
+
+  it('keeps its second when a clip goes in after it', () => {
+    const before = clips();
+    const at = 0.4;
+    const after = [...before, { ...before[0], id: 'joined' }];
+    expect(playheadAfter(before, after, at)).toBeCloseTo(at, 6);
+  });
+
+  it('keeps its second for any other change (a re-cut, a trim, a removal)', () => {
+    const before = clips();
+    const at = clipStarts(before)[1] + 0.4;
+    const recut = before.map((c, i) => ({ ...c, id: `r${i}` }));
+    expect(playheadAfter(before, [recut[0], ...recut], at)).toBe(at);
+    const trimmed = [
+      { ...before[0], outSec: before[0].outSec - 0.5 },
+      ...before.slice(1),
+      { ...before[0], id: 'joined' },
+    ];
+    expect(playheadAfter(before, trimmed, at)).toBe(at);
+    expect(playheadAfter(before, before.slice(1), at)).toBe(at);
   });
 });
 

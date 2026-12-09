@@ -125,7 +125,11 @@ function memoryRepo(failing = false): ProjectRepository & {
 
 function setup(
   library: ClipSignals[],
-  opts: { hold?: boolean; saveFails?: boolean } = {},
+  opts: {
+    hold?: boolean;
+    saveFails?: boolean;
+    join?: MakingDeps['join'];
+  } = {},
 ) {
   const fake = fakeMedia(library, opts.hold);
   const edit = createEditStore();
@@ -151,6 +155,7 @@ function setup(
     edit,
     history,
     projects,
+    ...(opts.join ? { join: opts.join } : {}),
     now: () => NOW,
   };
   const maker = createVideoMaker(deps);
@@ -270,6 +275,60 @@ describe('createVideoMaker', () => {
     pending[1].finish();
     await done;
     expect(edit.getState().signals).toHaveLength(2);
+  });
+
+  it('shows the edit once the first video gives clips, while the others are read', async () => {
+    const { maker, pending, edit } = setup([clip('v:1'), clip('v:2')], {
+      hold: true,
+    });
+    const done = maker.getState().start(['v:1', 'v:2']);
+    await settle();
+    expect(maker.getState().shown).toBe(false);
+    pending[0].finish();
+    await settle();
+    expect(maker.getState()).toMatchObject({ shown: true, status: 'reading' });
+    // Nobody changed it: the next video re-cuts the whole edit.
+    pending[1].finish();
+    await done;
+    expect(edit.getState().timeline?.clips.some(c => c.uri === 'v:2')).toBe(
+      true,
+    );
+    expect(maker.getState().status).toBe('made');
+  });
+
+  it('once the user changed the shown edit, later videos join it in place', async () => {
+    const join = vi.fn();
+    const { maker, pending, edit } = setup([clip('v:1'), clip('v:2')], {
+      hold: true,
+      join,
+    });
+    const done = maker.getState().start(['v:1', 'v:2']);
+    await settle();
+    pending[0].finish();
+    await settle();
+    edit.getState().setAspect('1:1'); // the user's change
+    const changed = edit.getState().timeline;
+    pending[1].finish();
+    await done;
+    expect(join).toHaveBeenCalledTimes(1);
+    expect(join.mock.calls[0][0].uri).toBe('v:2');
+    // Not re-cut: the user's edit is untouched by the run.
+    expect(edit.getState().timeline).toBe(changed);
+    expect(maker.getState().status).toBe('made');
+  });
+
+  it('keeps the host’s shape through every re-cut', async () => {
+    const { maker, pending, edit } = setup([clip('v:1'), clip('v:2')], {
+      hold: true,
+    });
+    const done = maker.getState().start(['v:1', 'v:2'], { aspect: '1:1' });
+    await settle();
+    pending[0].finish();
+    await settle();
+    expect(edit.getState().timeline?.aspect).toBe('1:1');
+    pending[1].finish();
+    await done;
+    expect(edit.getState().timeline?.aspect).toBe('1:1');
   });
 
   it('cancel stops reading: nothing more is read or saved', async () => {
