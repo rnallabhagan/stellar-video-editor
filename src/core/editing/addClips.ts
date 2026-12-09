@@ -1,7 +1,12 @@
 import type { EditingMode } from '../state/features';
 import { getTrack } from '../catalog/music/tracks';
 import { moveClip } from '../engine/edit';
-import { findSpares, keepSpare, photoSpare } from '../engine/moments';
+import {
+  SPARES_PER_VIDEO,
+  findSpares,
+  keepSpare,
+  photoSpare,
+} from '../engine/moments';
 import { isPhotoUri } from '../engine/photos';
 import { PRESETS } from '../engine/presets';
 import { gridFor } from '../engine/trim';
@@ -12,8 +17,14 @@ import type { PendingClipsStoreApi } from '../state/pendingClipsStore';
 import type { ClipSignals } from '../types/signals';
 import type { TimelineClip } from '../types/timeline';
 
+/**
+ * Most moments one added video gives: its highlights, the same best parts
+ * Best parts shows for it (not just the single best).
+ */
+export const MOMENTS_PER_ADDED_VIDEO = SPARES_PER_VIDEO;
+
 export type AddedVideos = {
-  /** Moments that joined the edit (one per new video at most). */
+  /** Moments that joined the edit (up to MOMENTS_PER_ADDED_VIDEO per new video). */
   added: number;
   /** Videos that couldn't be read. */
   unreadable: number;
@@ -22,8 +33,8 @@ export type AddedVideos = {
 /**
  * Adding to an edit without re-making it (Edit video's Add clips, the
  * phone's project bar): new videos are read (cached analysis) and each
- * one's best moment joins the edit as soon as it is read (one Undo step
- * per video); a video already in it can give another part where it is
+ * one's highlights (its best moments, cut on the beat, in its own time
+ * order) join the edit as soon as it is read (one Undo step per video); a video already in it can give another part where it is
  * dropped on the timeline. With a [pending] store, each incoming video
  * shows as a placeholder until then; one that can't be read stays there,
  * failed, for Retry or Remove.
@@ -68,7 +79,7 @@ export function createClipAdder({
     );
   };
 
-  /** Each video's best spare moment, put in after its own order. */
+  /** Each video's highlights, put in after its own order. */
   const withMoments = (
     clips: readonly TimelineClip[],
     read: readonly ClipSignals[],
@@ -80,19 +91,33 @@ export function createClipAdder({
     let added = 0;
     for (const sig of read) {
       // Photos (picked here like on Home) go in whole from their start.
-      const [spare] = isPhotoUri(sig.uri)
+      const spares = isPhotoUri(sig.uri)
         ? [photoSpare(sig, PRESETS[s.preset], grid)]
-        : findSpares(next, [sig], PRESETS[s.preset], grid, [], 1, mode());
-      if (!spare) continue;
-      next = keepSpare(next, grid, spare, order).clips;
-      added += 1;
+        : findSpares(
+            next,
+            [sig],
+            PRESETS[s.preset],
+            grid,
+            [],
+            MOMENTS_PER_ADDED_VIDEO,
+            mode(),
+          );
+      // Earliest first: each goes in after the one before it.
+      for (const spare of spares) {
+        const kept = keepSpare(next, grid, spare, order);
+        // The analysis picked it, not the user.
+        next = kept.clips.map((c, i) =>
+          i === kept.index ? { ...c, origin: 'auto' as const } : c,
+        );
+        added += 1;
+      }
     }
     return { clips: next, added };
   };
 
   /**
-   * Reads [uri] and puts its best moment in (one Undo step). Returns how
-   * many joined (0 or 1), or null when it couldn't be read.
+   * Reads [uri] and puts its highlights in (one Undo step). Returns how
+   * many moments joined, or null when it couldn't be read.
    */
   const readOne = async (uri: string): Promise<number | null> => {
     const r = await analysis.analyzeWithCache(uri).catch(() => null);

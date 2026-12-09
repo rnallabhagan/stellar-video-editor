@@ -3,7 +3,7 @@ import { createEditStore } from '../../state/editStore';
 import { createHistoryStore } from '../../state/historyStore';
 import { createPendingClipsStore } from '../../state/pendingClipsStore';
 import type { ClipSignals } from '../../types/signals';
-import { createClipAdder } from '../addClips';
+import { MOMENTS_PER_ADDED_VIDEO, createClipAdder } from '../addClips';
 
 const video = (uri: string, i: number): ClipSignals =>
   makeSignals({
@@ -35,6 +35,8 @@ const adder = createClipAdder({
   },
 });
 const uris = () => edit.getState().timeline?.clips.map(c => c.uri) ?? [];
+const clipsOf = (uri: string) =>
+  edit.getState().timeline?.clips.filter(c => c.uri === uri) ?? [];
 
 beforeEach(() => {
   edit.getState().startNew([]);
@@ -44,15 +46,27 @@ beforeEach(() => {
 });
 
 describe('adding clips without re-making the edit', () => {
-  it('a new video’s best moment joins the end; one Undo step', async () => {
+  it('a new video’s highlights join the end, analysed and in order; one Undo step', async () => {
     const before = uris();
     const seen: string[] = [];
     const r = await adder.addVideos(['v://new', 'v://gone'], (d, n) =>
       seen.push(`${d}/${n}`),
     );
-    expect(r).toEqual({ added: 1, unreadable: 1 });
+    // Its best moments, not the whole video and not just one.
+    const moments = clipsOf('v://new');
+    expect(moments.length).toBeGreaterThan(1);
+    expect(moments.length).toBeLessThanOrEqual(MOMENTS_PER_ADDED_VIDEO);
+    expect(r).toEqual({ added: moments.length, unreadable: 1 });
     expect(seen).toEqual(['1/2', '2/2']);
-    expect(uris()).toEqual([...before, 'v://new']);
+    expect(uris()).toEqual([...before, ...moments.map(() => 'v://new')]);
+    // In the video's own time order, each a short moment picked by the analysis.
+    const ins = moments.map(c => c.inSec);
+    expect(ins).toEqual([...ins].sort((a, b) => a - b));
+    for (const c of moments) {
+      expect(c.outSec - c.inSec).toBeLessThan(40);
+      expect(c.origin).toBe('auto');
+      expect(c.score).toBeGreaterThan(0);
+    }
     expect(edit.getState().sourceUris).toContain('v://new');
     expect(history.getState().pastLabels).toEqual([{ action: 'add' }]);
     history.getState().undo();
@@ -67,7 +81,8 @@ describe('adding clips without re-making the edit', () => {
     );
     const r = await adder.addVideos(['v://new', 'v://gone', 'v://new2']);
     stop();
-    expect(r).toEqual({ added: 2, unreadable: 1 });
+    const added = clipsOf('v://new').length + clipsOf('v://new2').length;
+    expect(r).toEqual({ added, unreadable: 1 });
     // All three at once, then each resolves in place.
     expect(seen[0]).toEqual([
       'v://new:reading',
@@ -77,7 +92,11 @@ describe('adding clips without re-making the edit', () => {
     expect(pending.getState().pending.map(p => `${p.uri}:${p.status}`)).toEqual(
       ['v://gone:failed'],
     );
-    expect(uris()).toEqual([...before, 'v://new', 'v://new2']);
+    expect(uris()).toEqual([
+      ...before,
+      ...clipsOf('v://new').map(c => c.uri),
+      ...clipsOf('v://new2').map(c => c.uri),
+    ]);
     // One Undo step per video.
     expect(history.getState().pastLabels).toEqual([
       { action: 'add' },

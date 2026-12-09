@@ -642,9 +642,12 @@ describe('Edit video', () => {
     pickNext(services, [video('hike.mp4')]);
     fireEvent.click(screen.getByRole('button', { name: /^Add clips \(/ }));
     expect(
-      await screen.findByText('1 clip added.', {}, SLOW),
+      await screen.findByText(/^\d+ clips? added\.$/, {}, SLOW),
     ).toBeInTheDocument();
-    expect(count()).toBe(before + 1);
+    // hike is analysed: its highlights join, not one part of it.
+    const added = count() - before;
+    expect(added).toBeGreaterThan(1);
+    expect(screen.getByText(`${added} clips added.`)).toBeInTheDocument();
     const bin = screen.getByRole('region', { name: 'Clips' });
     expect(await within(bin).findByText('hike')).toBeInTheDocument();
     expect(
@@ -663,7 +666,7 @@ describe('Edit video', () => {
       Object.defineProperty(event, 'clientX', { value: 0 });
     fireEvent(list, at(createEvent.dragOver(list, { dataTransfer: data })));
     fireEvent(list, at(createEvent.drop(list, { dataTransfer: data })));
-    expect(count()).toBe(before + 2);
+    expect(count()).toBe(before + added + 1);
     expect(services.edit.getState().timeline?.clips[0].uri).toBe(beach);
     expect(screen.getByText('Added as clip 1.')).toBeInTheDocument();
   });
@@ -725,7 +728,7 @@ describe('Edit video', () => {
     pickNext(services, [video('hike.mp4')]);
     fireEvent.click(screen.getByRole('button', { name: /^Add clips \(/ }));
     expect(
-      await screen.findByText('1 clip added.', {}, SLOW),
+      await screen.findByText(/^\d+ clips? added\.$/, {}, SLOW),
     ).toBeInTheDocument();
 
     const [addText] = screen.getAllByRole('button', {
@@ -791,7 +794,8 @@ describe('Edit video', () => {
     // Both showed together; hike's part replaced its placeholder.
     expect(Math.max(...shown)).toBe(2);
     expect(screen.queryByRole('group', { name: 'Adding hike' })).toBeNull();
-    expect(count()).toBe(before + 1);
+    // hike's highlights, not one part of it.
+    expect(count()).toBeGreaterThan(before + 1);
     expect(screen.getByRole('button', { name: /^Export/ })).toBeDisabled();
     expect(
       screen.getByText('Export waits until the new clips are in.'),

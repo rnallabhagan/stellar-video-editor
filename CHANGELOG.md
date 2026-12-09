@@ -26,6 +26,11 @@ All notable changes to this package are documented here. The format follows [Kee
 - `INTEGRATION.md`, `SKILL.md` and `THIRD_PARTY_NOTICES.md` ship with the package.
 - Playwright end-to-end tests (`yarn e2e`) in Chromium and, with `E2E_WEBKIT=1`, WebKit.
 
+### Changed
+
+- A new edit opens on Edit video at once instead of the Making video page: each picked clip shows on the timeline as a loading block (spinner, name, a progress line while it is analysed) and the edit replaces them when it is made. The edit never plays by itself; Play stays off until the edit is made and loaded.
+- Add clips (the host's picker or the editor's +) puts in each new video's highlights, its best moments cut on the beat in its own time order (up to 4), instead of only its single best moment.
+
 ### Fixed
 
 - Changing the edit (a filter, an effect, a trim) no longer flashes the first clip in the preview before showing the new frame. The player reloads straight at the playhead: `WebPlayer.load(timeline, atSec)`.
