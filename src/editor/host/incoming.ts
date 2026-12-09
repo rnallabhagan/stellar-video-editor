@@ -13,7 +13,10 @@ export type IncomingVideo = {
   thumbnail: string | null;
   /** Its length, seconds: the host's hint until the video is read; null if unknown. */
   durationSec: number | null;
-  /** Download progress 0–1, or null while unknown (a spinner). */
+  /**
+   * Download progress 0–1, or null while unknown (a spinner). It goes on
+   * after the video is handed over: the analysis reads it as it comes in.
+   */
   progress: number | null;
   status: 'loading' | 'failed' | 'handed';
   /** Its uri in the media library once read. */
@@ -43,9 +46,17 @@ export type IncomingState = {
 
 export type IncomingStoreApi = StoreApi<IncomingState>;
 
+/** Still downloading, handed over (being analysed) or not. */
+export function isDownloading(video: IncomingVideo): boolean {
+  return (
+    video.status === 'loading' ||
+    (video.status === 'handed' && video.progress !== null && video.progress < 1)
+  );
+}
+
 /** Videos still on their way in: how many, for "Waiting for 3 videos…". */
 export function waitingCount(state: Pick<IncomingState, 'videos'>): number {
-  return state.videos.filter(v => v.status === 'loading').length;
+  return state.videos.filter(isDownloading).length;
 }
 
 export function createIncomingStore(): IncomingStoreApi {
@@ -72,7 +83,7 @@ export function createIncomingStore(): IncomingStoreApi {
       const now = get().videos.find(v => v.id === id);
       const next = Math.min(1, Math.max(0, progress));
       // Only forward, a step of a whole percent at least (fewer redraws).
-      if (!now || now.status !== 'loading') return;
+      if (!now || now.status === 'failed') return;
       if (now.progress !== null && next < now.progress + 0.01 && next < 1) {
         return;
       }
@@ -80,11 +91,7 @@ export function createIncomingStore(): IncomingStoreApi {
     },
     hand: (id, uri) =>
       set({
-        videos: patch(get().videos, id, {
-          status: 'handed',
-          uri,
-          progress: 1,
-        }),
+        videos: patch(get().videos, id, { status: 'handed', uri }),
       }),
     fail: id => set({ videos: patch(get().videos, id, { status: 'failed' }) }),
     again: id =>

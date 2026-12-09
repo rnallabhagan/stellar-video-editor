@@ -168,7 +168,7 @@ Pass 1 to 20 videos. Each one can be any of these:
 | ----------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | A file on the device (file picker, camera, IndexedDB) | the `File` or `Blob` itself, or `{ type: 'file', file }` | Fastest: nothing is copied.                                                                     |
 | A video in cloud storage                              | `{ type: 'url', url }`                                   | Read in pieces with HTTP Range requests, as the editor needs them. It's never downloaded whole. |
-| A video behind your own SDK, auth or encryption       | `{ type: 'loader', name, load }`                         | Its tile on the timeline shows "Loading 45%" while `load` runs.                                 |
+| A video behind your own SDK, auth or encryption       | `{ type: 'loader', name, load }`                         | Its tile on the timeline shows "45% Loading" while `load` runs.                                 |
 
 Every input object can also have:
 
@@ -178,7 +178,7 @@ Every input object can also have:
 - `durationSec`: its length, if you know it. A hint only: the editor measures the video once it's read.
 - `sizeBytes`: its size in bytes. A URL input uses it when `Content-Range` isn't exposed; any input uses it to show download progress, and one over `limits.maxFileSizeBytes` is refused before it's read.
 
-**The timeline opens at once.** The editor doesn't wait for your videos. Each one gets a tile on the timeline in the order you passed them, with its thumbnail, name and download progress. As each video is read it takes its place, and the edit is made from the first one ready; later videos join it without undoing anything the user changed. Play, Export and Best parts wait until every video is in ("Waiting for 3 videos…"). A video that fails keeps its tile with Retry and Remove, and is reported to `onError`. The editor closes with reason `'failed'` only when every video failed.
+**The timeline opens at once.** The editor doesn't wait for your videos. Each one gets a tile on the timeline in the order you passed them, with its thumbnail, name and progress: "45% Loading" while it downloads, then "45% Analysing". Videos added later through `onRequestFiles` (Add clips) get their tiles the same way, as soon as your picker answers. As each video is read it takes its place, and the edit is made from the first one ready; later videos join it without undoing anything the user changed. Play, Export and Best parts wait until every video is in ("Waiting for 3 videos…"). A video that fails keeps its tile with Retry and Remove, and is reported to `onError`. The editor closes with reason `'failed'` only when every video failed.
 
 ### URL inputs
 
@@ -216,7 +216,7 @@ If your storage can't meet these, use a `loader` input instead.
 }
 ```
 
-Return a `Blob`, or a `Response` (from `fetch`): the editor reads a `Response` itself and shows its progress from `Content-Length` (or `sizeBytes`). With a `Blob`, call `onProgress(0…1)` as it downloads if you can; otherwise the tile shows "Loading…".
+Return a `Blob`, or a `Response` (from `fetch`): the editor reads a `Response` itself and shows its progress from `Content-Length` (or `sizeBytes`). **Prefer a `Response` when the size is known:** the editor starts analysing the first frames while the rest downloads, so a video is ready about when its download ends instead of a whole analysis later. This works best for MP4s with their index at the start ("fast start", `ffmpeg -movflags +faststart`); a file with its index at the end is analysed once it's all in. With a `Blob`, call `onProgress(0…1)` as it downloads if you can; otherwise the tile shows "Loading…".
 
 `load` is called once per mount, and again each time the user taps Retry after it failed. Its `signal` aborts when the user cancels, the editor closes or you call `destroy()`.
 

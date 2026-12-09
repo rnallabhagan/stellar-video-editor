@@ -46,15 +46,15 @@ describe('Edit video', () => {
     const making = services.maker.getState().start(uris);
     const { views } = renderApp({ name: 'making' }, services);
 
-    // The timeline shows a loading block per picked clip; the viewer only a
-    // spinner; Play is off.
+    // The timeline shows a loading block per picked clip with its analysis
+    // ("45% Analysing"); the viewer a spinner; Play is off.
     expect(
       await screen.findAllByRole('group', { name: /^Adding / }),
     ).toHaveLength(2);
     expect(
       screen.getByRole('status', { name: 'Loading your edit' }),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Analysing/)).toBeNull();
+    expect(screen.getAllByText(/Analysing|^Ready$/)).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
 
     // Made: the same screen shows the edit, paused, and Play turns on.
@@ -788,12 +788,16 @@ describe('Edit video', () => {
     pickNext(services, [video('hike.mp4'), video('broken.mp4')]);
     fireEvent.click(screen.getByRole('button', { name: /^Add clips \(/ }));
     expect(
-      await screen.findByRole('group', { name: 'Couldn’t read broken' }, SLOW),
+      await screen.findByRole(
+        'group',
+        { name: 'Couldn’t read broken.mp4' },
+        SLOW,
+      ),
     ).toBeInTheDocument();
     stop();
     // Both showed together; hike's part replaced its placeholder.
     expect(Math.max(...shown)).toBe(2);
-    expect(screen.queryByRole('group', { name: 'Adding hike' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Adding hike.mp4' })).toBeNull();
     // hike's highlights, not one part of it.
     expect(count()).toBeGreaterThan(before + 1);
     expect(screen.getByRole('button', { name: /^Export/ })).toBeDisabled();
@@ -801,11 +805,17 @@ describe('Edit video', () => {
       screen.getByText('Export waits until the new clips are in.'),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Try broken again' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Try broken.mp4 again' }),
+    );
     expect(
-      await screen.findByRole('group', { name: 'Couldn’t read broken' }, SLOW),
+      await screen.findByRole(
+        'group',
+        { name: 'Couldn’t read broken.mp4' },
+        SLOW,
+      ),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Remove broken' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove broken.mp4' }));
     expect(screen.queryByRole('group', { name: /broken/ })).toBeNull();
     expect(screen.getByRole('button', { name: /^Export/ })).toBeEnabled();
   }, 20000);

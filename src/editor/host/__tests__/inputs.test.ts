@@ -1,3 +1,4 @@
+import type { RemoteMedia } from 'stellar-media-web';
 import { isRemote } from 'stellar-media-web';
 import { EditorError, isEditorError } from '../../../errors';
 import type { EditorErrorCode, InputLimits, VideoInput } from '../../../types';
@@ -359,6 +360,64 @@ describe('readInput', () => {
       );
       expect(result.file.size).toBe(6);
       expect(seen.at(-1)).toBe(1);
+    });
+
+    it('stream: readable at once, the rest read as it comes in', async () => {
+      let push!: (bytes: Uint8Array | null) => void;
+      const body = new ReadableStream<Uint8Array>({
+        start: controller => {
+          push = bytes =>
+            bytes ? controller.enqueue(bytes) : controller.close();
+        },
+      });
+      const response = new Response(body, {
+        headers: { 'content-length': '4', 'content-type': 'video/mp4' },
+      });
+      const seen: number[] = [];
+      const read = await readInput(
+        loader(() => Promise.resolve(response)),
+        {
+          signal: live(),
+          maxFileSizeBytes: MAX,
+          onProgress: f => seen.push(f),
+          stream: true,
+        },
+      );
+      // Answered before any byte came in.
+      expect(read.complete).toBeDefined();
+      const media = read.file as RemoteMedia;
+      expect(media.size).toBe(4);
+      const firstTwo = media.reader.read(0, 2);
+      push(new Uint8Array([1, 2]));
+      expect(await firstTwo).toEqual(new Uint8Array([1, 2]));
+      push(new Uint8Array([3, 4]));
+      push(null);
+      const whole = await read.complete;
+      expect(whole?.size).toBe(4);
+      expect(seen).toEqual([0.5, 1]);
+    });
+
+    it('stream: a download that stops fails the file and complete', async () => {
+      const body = new ReadableStream<Uint8Array>({
+        start: controller => {
+          controller.enqueue(new Uint8Array([1]));
+          controller.error(new Error('offline'));
+        },
+      });
+      const read = await readInput(
+        loader(() =>
+          Promise.resolve(
+            new Response(body, { headers: { 'content-length': '4' } }),
+          ),
+        ),
+        { signal: live(), maxFileSizeBytes: MAX, stream: true },
+      );
+      await expect(read.complete).rejects.toMatchObject({
+        code: 'E_URI_ACCESS',
+      });
+      await expect(
+        (read.file as RemoteMedia).reader.read(0, 4),
+      ).rejects.toThrow('offline');
     });
 
     it('rejects a result that is not a Blob', async () => {

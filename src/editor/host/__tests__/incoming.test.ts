@@ -26,6 +26,10 @@ describe('createIncomingStore', () => {
       'loading',
     ]);
     expect(store.getState().videos[0].uri).toBe('media:a');
+    // Handed over while its download goes on: still waited for.
+    expect(waitingCount(store.getState())).toBe(2);
+    store.getState().setProgress('a', 1);
+    expect(store.getState().videos[0].progress).toBe(1);
     expect(waitingCount(store.getState())).toBe(1);
 
     store.getState().setProgress('b', 0.9); // failed: ignored

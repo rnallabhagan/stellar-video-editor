@@ -10,6 +10,9 @@ export type DrawFx = {
   vignette: number;
   /** Look grain (0–1); an effect's grain adds to it. */
   grain: number;
+  /** Drawn filter (DRAWN_FILTERS index + 1, 0 = none) and its strength 0–1. */
+  style?: number;
+  amount?: number;
   effects: EffectParams;
   /** Grain pattern of this frame (grainSeed). */
   seed: number;
@@ -70,6 +73,10 @@ uniform float brightness;
 uniform float zoom;
 uniform float vignette;
 uniform float grain;
+// Drawn filter (render/lookLut DRAWN_FILTERS): 1 drawing, 2 cartoon, 3 smooth,
+// 4 painting, 5 watercolour, 6 comic, 7 neon; mixed in by [amount].
+uniform float style;
+uniform float amount;
 uniform float seed;
 uniform vec2 cells;
 uniform float leak;
@@ -103,6 +110,153 @@ vec3 pic(vec2 o) {
 }
 void main() {
   vec3 c = pic(outPoint);
+  if (style > 0.5) {
+    vec3 k = vec3(0.2126, 0.7152, 0.0722);
+    vec3 c0 = c;
+    float l0 = dot(c0, k);
+    vec3 res = c0;
+    vec3 kw = c0;
+    if (style > 3.5 && style < 5.5) {
+      // Soft Kuwahara on a 5x5 grid (calmest quadrant wins): painting 3.5 px apart, watercolour 4.5.
+      float sp = style < 4.5 ? 3.5 : 4.5;
+      vec3 p00 = pic(outPoint + vec2(-2.0 * sp, -2.0 * sp) / cells);
+      vec3 p01 = pic(outPoint + vec2(-2.0 * sp, -1.0 * sp) / cells);
+      vec3 p02 = pic(outPoint + vec2(-2.0 * sp, 0.0 * sp) / cells);
+      vec3 p03 = pic(outPoint + vec2(-2.0 * sp, 1.0 * sp) / cells);
+      vec3 p04 = pic(outPoint + vec2(-2.0 * sp, 2.0 * sp) / cells);
+      vec3 p10 = pic(outPoint + vec2(-1.0 * sp, -2.0 * sp) / cells);
+      vec3 p11 = pic(outPoint + vec2(-1.0 * sp, -1.0 * sp) / cells);
+      vec3 p12 = pic(outPoint + vec2(-1.0 * sp, 0.0 * sp) / cells);
+      vec3 p13 = pic(outPoint + vec2(-1.0 * sp, 1.0 * sp) / cells);
+      vec3 p14 = pic(outPoint + vec2(-1.0 * sp, 2.0 * sp) / cells);
+      vec3 p20 = pic(outPoint + vec2(0.0 * sp, -2.0 * sp) / cells);
+      vec3 p21 = pic(outPoint + vec2(0.0 * sp, -1.0 * sp) / cells);
+      vec3 p22 = pic(outPoint + vec2(0.0 * sp, 0.0 * sp) / cells);
+      vec3 p23 = pic(outPoint + vec2(0.0 * sp, 1.0 * sp) / cells);
+      vec3 p24 = pic(outPoint + vec2(0.0 * sp, 2.0 * sp) / cells);
+      vec3 p30 = pic(outPoint + vec2(1.0 * sp, -2.0 * sp) / cells);
+      vec3 p31 = pic(outPoint + vec2(1.0 * sp, -1.0 * sp) / cells);
+      vec3 p32 = pic(outPoint + vec2(1.0 * sp, 0.0 * sp) / cells);
+      vec3 p33 = pic(outPoint + vec2(1.0 * sp, 1.0 * sp) / cells);
+      vec3 p34 = pic(outPoint + vec2(1.0 * sp, 2.0 * sp) / cells);
+      vec3 p40 = pic(outPoint + vec2(2.0 * sp, -2.0 * sp) / cells);
+      vec3 p41 = pic(outPoint + vec2(2.0 * sp, -1.0 * sp) / cells);
+      vec3 p42 = pic(outPoint + vec2(2.0 * sp, 0.0 * sp) / cells);
+      vec3 p43 = pic(outPoint + vec2(2.0 * sp, 1.0 * sp) / cells);
+      vec3 p44 = pic(outPoint + vec2(2.0 * sp, 2.0 * sp) / cells);
+      vec3 acc = vec3(0.0); float wsum = 0.0; vec3 m; float m2; float v; float w;
+      m = (p00 + p01 + p02 + p10 + p11 + p12 + p20 + p21 + p22) / 9.0;
+      m2 = (dot(p00, k) * dot(p00, k) + dot(p01, k) * dot(p01, k) + dot(p02, k) * dot(p02, k) + dot(p10, k) * dot(p10, k) + dot(p11, k) * dot(p11, k) + dot(p12, k) * dot(p12, k) + dot(p20, k) * dot(p20, k) + dot(p21, k) * dot(p21, k) + dot(p22, k) * dot(p22, k)) / 9.0;
+      v = max(m2 - dot(m, k) * dot(m, k), 0.0);
+      w = 1.0 / ((0.0001 + v) * (0.0001 + v));
+      acc += m * w; wsum += w;
+      m = (p20 + p21 + p22 + p30 + p31 + p32 + p40 + p41 + p42) / 9.0;
+      m2 = (dot(p20, k) * dot(p20, k) + dot(p21, k) * dot(p21, k) + dot(p22, k) * dot(p22, k) + dot(p30, k) * dot(p30, k) + dot(p31, k) * dot(p31, k) + dot(p32, k) * dot(p32, k) + dot(p40, k) * dot(p40, k) + dot(p41, k) * dot(p41, k) + dot(p42, k) * dot(p42, k)) / 9.0;
+      v = max(m2 - dot(m, k) * dot(m, k), 0.0);
+      w = 1.0 / ((0.0001 + v) * (0.0001 + v));
+      acc += m * w; wsum += w;
+      m = (p02 + p03 + p04 + p12 + p13 + p14 + p22 + p23 + p24) / 9.0;
+      m2 = (dot(p02, k) * dot(p02, k) + dot(p03, k) * dot(p03, k) + dot(p04, k) * dot(p04, k) + dot(p12, k) * dot(p12, k) + dot(p13, k) * dot(p13, k) + dot(p14, k) * dot(p14, k) + dot(p22, k) * dot(p22, k) + dot(p23, k) * dot(p23, k) + dot(p24, k) * dot(p24, k)) / 9.0;
+      v = max(m2 - dot(m, k) * dot(m, k), 0.0);
+      w = 1.0 / ((0.0001 + v) * (0.0001 + v));
+      acc += m * w; wsum += w;
+      m = (p22 + p23 + p24 + p32 + p33 + p34 + p42 + p43 + p44) / 9.0;
+      m2 = (dot(p22, k) * dot(p22, k) + dot(p23, k) * dot(p23, k) + dot(p24, k) * dot(p24, k) + dot(p32, k) * dot(p32, k) + dot(p33, k) * dot(p33, k) + dot(p34, k) * dot(p34, k) + dot(p42, k) * dot(p42, k) + dot(p43, k) * dot(p43, k) + dot(p44, k) * dot(p44, k)) / 9.0;
+      v = max(m2 - dot(m, k) * dot(m, k), 0.0);
+      w = 1.0 / ((0.0001 + v) * (0.0001 + v));
+      acc += m * w; wsum += w;
+      kw = acc / wsum;
+      float gx = dot(p32, k) - dot(p12, k); float gy = dot(p23, k) - dot(p21, k);
+      float contour = 1.0 - 0.35 * smoothstep(0.12, 0.4, abs(gx) + abs(gy));
+      vec3 vivid = pow(clamp(mix(vec3(dot(kw, k)), kw, 1.75), 0.0, 1.0), vec3(0.85));
+      res = clamp(vivid * (1.0 - 0.5 * (gx + gy)) * contour, 0.0, 1.0);
+    }
+    if (style < 3.5 || style > 4.5) {
+      vec3 acc = c0; float ws = 1.0; float r1 = 0.0; float r2 = 0.0;
+      vec3 a; vec3 b; vec3 da; vec3 db; float wa; float wb;
+      a = pic(outPoint + vec2(1.5, 0.0) / cells); b = pic(outPoint + vec2(3.5, 0.0) / cells);
+      r1 += dot(a, k); r2 += dot(b, k); da = a - c0; db = b - c0;
+      wa = exp(-dot(da, da) * 40.0); wb = 0.6 * exp(-dot(db, db) * 40.0);
+      acc += a * wa + b * wb; ws += wa + wb;
+      a = pic(outPoint + vec2(-1.5, 0.0) / cells); b = pic(outPoint + vec2(-3.5, 0.0) / cells);
+      r1 += dot(a, k); r2 += dot(b, k); da = a - c0; db = b - c0;
+      wa = exp(-dot(da, da) * 40.0); wb = 0.6 * exp(-dot(db, db) * 40.0);
+      acc += a * wa + b * wb; ws += wa + wb;
+      a = pic(outPoint + vec2(0.0, 1.5) / cells); b = pic(outPoint + vec2(0.0, 3.5) / cells);
+      r1 += dot(a, k); r2 += dot(b, k); da = a - c0; db = b - c0;
+      wa = exp(-dot(da, da) * 40.0); wb = 0.6 * exp(-dot(db, db) * 40.0);
+      acc += a * wa + b * wb; ws += wa + wb;
+      a = pic(outPoint + vec2(0.0, -1.5) / cells); b = pic(outPoint + vec2(0.0, -3.5) / cells);
+      r1 += dot(a, k); r2 += dot(b, k); da = a - c0; db = b - c0;
+      wa = exp(-dot(da, da) * 40.0); wb = 0.6 * exp(-dot(db, db) * 40.0);
+      acc += a * wa + b * wb; ws += wa + wb;
+      a = pic(outPoint + vec2(1.0606, 1.0606) / cells); b = pic(outPoint + vec2(2.4748, 2.4748) / cells);
+      r1 += dot(a, k); r2 += dot(b, k); da = a - c0; db = b - c0;
+      wa = exp(-dot(da, da) * 40.0); wb = 0.6 * exp(-dot(db, db) * 40.0);
+      acc += a * wa + b * wb; ws += wa + wb;
+      a = pic(outPoint + vec2(-1.0606, 1.0606) / cells); b = pic(outPoint + vec2(-2.4748, 2.4748) / cells);
+      r1 += dot(a, k); r2 += dot(b, k); da = a - c0; db = b - c0;
+      wa = exp(-dot(da, da) * 40.0); wb = 0.6 * exp(-dot(db, db) * 40.0);
+      acc += a * wa + b * wb; ws += wa + wb;
+      a = pic(outPoint + vec2(1.0606, -1.0606) / cells); b = pic(outPoint + vec2(2.4748, -2.4748) / cells);
+      r1 += dot(a, k); r2 += dot(b, k); da = a - c0; db = b - c0;
+      wa = exp(-dot(da, da) * 40.0); wb = 0.6 * exp(-dot(db, db) * 40.0);
+      acc += a * wa + b * wb; ws += wa + wb;
+      a = pic(outPoint + vec2(-1.0606, -1.0606) / cells); b = pic(outPoint + vec2(-2.4748, -2.4748) / cells);
+      r1 += dot(a, k); r2 += dot(b, k); da = a - c0; db = b - c0;
+      wa = exp(-dot(da, da) * 40.0); wb = 0.6 * exp(-dot(db, db) * 40.0);
+      acc += a * wa + b * wb; ws += wa + wb;
+      vec3 sm = acc / ws;
+      float dog = (l0 + r1) / 9.0 - (l0 + r1 + r2) / 17.0;
+      float lsm = max(dot(sm, k), 0.02);
+      if (style < 1.5) {
+        float line = 1.0 - 0.7 * smoothstep(0.02, 0.35, 1.0 - pow(clamp(lsm / max((l0 + r1 + r2) / 17.0, 0.02), 0.0, 1.0), 3.0));
+        res = vec3(0.97, 0.95, 0.90) * line * (0.82 + 0.18 * smoothstep(0.05, 0.8, lsm));
+      } else if (style < 2.5) {
+        float b4 = lsm * 4.0;
+        float q = 0.12 + 0.88 * (floor(b4) + smoothstep(0.42, 0.58, fract(b4))) / 4.0;
+        vec3 toon = clamp(mix(vec3(q), sm * (q / lsm), 1.45), 0.0, 1.0);
+        res = toon * (1.0 - 0.52 * smoothstep(0.02, 0.05, -dog));
+      } else if (style < 3.5) {
+        res = clamp((c0 * 0.15 + sm * 0.85) * vec3(1.04, 1.02, 1.0) + 0.015, 0.0, 1.0);
+      } else if (style < 5.5) {
+        // Watercolour: flat washes in soft layers, paper grain, uneven wash, highlights left as paper.
+        vec2 wp = outPoint * cells;
+        vec3 paper = vec3(0.97, 0.95, 0.90);
+        vec2 n1p = wp / 3.0; vec2 n1i = floor(n1p); vec2 n1f = fract(n1p);
+        n1f = n1f * n1f * (3.0 - 2.0 * n1f);
+        float n1 = mix(mix(fract(sin(dot(n1i + vec2(0.0, 0.0), vec2(12.9898, 78.233))) * 43758.5453), fract(sin(dot(n1i + vec2(1.0, 0.0), vec2(12.9898, 78.233))) * 43758.5453), n1f.x), mix(fract(sin(dot(n1i + vec2(0.0, 1.0), vec2(12.9898, 78.233))) * 43758.5453), fract(sin(dot(n1i + vec2(1.0, 1.0), vec2(12.9898, 78.233))) * 43758.5453), n1f.x), n1f.y);
+        vec2 n2p = wp / 11.0; vec2 n2i = floor(n2p); vec2 n2f = fract(n2p);
+        n2f = n2f * n2f * (3.0 - 2.0 * n2f);
+        float n2 = mix(mix(fract(sin(dot(n2i + vec2(0.0, 0.0), vec2(12.9898, 78.233))) * 43758.5453), fract(sin(dot(n2i + vec2(1.0, 0.0), vec2(12.9898, 78.233))) * 43758.5453), n2f.x), mix(fract(sin(dot(n2i + vec2(0.0, 1.0), vec2(12.9898, 78.233))) * 43758.5453), fract(sin(dot(n2i + vec2(1.0, 1.0), vec2(12.9898, 78.233))) * 43758.5453), n2f.x), n2f.y);
+        vec2 n3p = wp / 60.0; vec2 n3i = floor(n3p); vec2 n3f = fract(n3p);
+        n3f = n3f * n3f * (3.0 - 2.0 * n3f);
+        float n3 = mix(mix(fract(sin(dot(n3i + vec2(0.0, 0.0), vec2(12.9898, 78.233))) * 43758.5453), fract(sin(dot(n3i + vec2(1.0, 0.0), vec2(12.9898, 78.233))) * 43758.5453), n3f.x), mix(fract(sin(dot(n3i + vec2(0.0, 1.0), vec2(12.9898, 78.233))) * 43758.5453), fract(sin(dot(n3i + vec2(1.0, 1.0), vec2(12.9898, 78.233))) * 43758.5453), n3f.x), n3f.y);
+        vec3 pig0 = mix(kw, sm, 0.3);
+        vec3 pig = mix(vec3(dot(pig0, k)), pig0, 1.1);
+        float pl = max(dot(pig, k), 0.02);
+        float b4w = pl * 4.0;
+        float layer = (floor(b4w) + smoothstep(0.35, 0.65, fract(b4w))) / 4.0;
+        pig *= (0.35 * pl + 0.65 * layer) / pl;
+        float dens = 0.62 * (0.9 + 0.2 * n3) * (0.92 + 0.16 * (0.6 * n1 + 0.4 * n2));
+        vec3 wash = paper + (pig - paper) * dens;
+        res = clamp(mix(wash, paper, smoothstep(0.7, 0.93, dot(pig, k))), 0.0, 1.0);
+      } else if (style < 6.5) {
+        vec2 pp = outPoint * cells;
+        vec2 rot = vec2(pp.x + pp.y, pp.y - pp.x) * 0.7071 / 7.0;
+        vec2 f = fract(rot) - 0.5;
+        float d = length(f) * 7.0;
+        float r = 7.0 * 0.62 * sqrt(clamp(1.0 - lsm * 1.15, 0.0, 1.0));
+        float dotv = 1.0 - smoothstep(r - 0.6, r + 0.6, d);
+        vec3 base = clamp(mix(vec3(lsm), sm, 1.5) * 1.12, 0.0, 1.0);
+        res = base * (1.0 - 0.65 * dotv) * (1.0 - 0.55 * smoothstep(0.02, 0.05, -dog));
+      } else {
+        float e = smoothstep(0.003, 0.025, abs(dog));
+        res = clamp(c0 * 0.12 + mix(vec3(lsm), sm, 2.0) * e * 1.9, 0.0, 1.0);
+      }
+    }
+    c = mix(c, res, amount);
+  }
   if (split > 0.0) {
     c.r = pic(outPoint + vec2(split, 0.0)).r;
     c.b = pic(outPoint - vec2(split, 0.0)).b;
@@ -349,6 +503,8 @@ export function createCompositor(
       gl.uniform1f(u('zoom'), e?.zoom ?? 1);
       gl.uniform1f(u('vignette'), fx?.vignette ?? 0);
       gl.uniform1f(u('grain'), Math.min(1, (fx?.grain ?? 0) + (e?.grain ?? 0)));
+      gl.uniform1f(u('style'), fx?.style ?? 0);
+      gl.uniform1f(u('amount'), fx?.amount ?? 0);
       gl.uniform1f(u('seed'), fx?.seed ?? 0);
       // Grain cells: 720p-sized, whatever the output size (as on the phone).
       const step = height / 720;

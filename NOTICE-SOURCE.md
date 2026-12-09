@@ -26,3 +26,7 @@ Parts of this package were copied once from the Stellar Cut monorepo (Codestella
 - `EditVideoScreen.tsx`: the player timeline reads the settled edit directly instead of through a ref read during render (same behaviour; fixes a React hooks lint error present in the source).
 - Prettier formatting applied to 6 files that weren't formatted in the source.
 - Tests removed because the feature isn't part of the package: `theme-init.js` agreement (a page script) and "next visit: the videos need access again" (videos aren't kept between visits).
+
+## Ported later
+
+- 9 Dec 2026 — drawn looks (Drawing, Cartoon, Smooth, Painting, Watercolour, Comic, Neon), source commits `199a9d1`, `46c20bb`, `1fa6c71` (web/core parts only): `core/catalog/looks/filters.ts`, `media/render/{drawnLook,lookLut,compositor}.ts`, `media/thumbnails/thumbnails.ts` (drawn swatches, kept on this package's `applyRecipeToPixels` and `sourceOf`), `core/engine/__tests__/look.test.ts`. Not yet ported from after `7b72db5`: title clips and 3D text (`dd5cece`), highlight scoring/placement (`f33ee15`, `f36fca3`), Cut on the beat re-make (`3f8a455`).

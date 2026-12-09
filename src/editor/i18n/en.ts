@@ -64,12 +64,6 @@ export const strings = {
     replaced: 'New auto edit made. Undo brings your changes back.',
     adding: {
       button: 'Add clips',
-      busy: (n: number): string => `Adding ${n} ${n === 1 ? 'clip' : 'clips'}…`,
-      reading: (done: number, total: number): string =>
-        `Reading ${done} of ${total}…`,
-      progressLabel: 'Clips added so far',
-      progress: (done: number, total: number): string =>
-        `${done} of ${total} ready`,
       added: (n: number): string => `${n} ${n === 1 ? 'clip' : 'clips'} added.`,
       unreadable: (n: number): string => ` ${n} couldn’t be read.`,
       noneAdded: 'Nothing new to add from those videos.',
@@ -77,10 +71,12 @@ export const strings = {
         ` ${n} ${n === 1 ? 'was' : 'were'} already in this edit.`,
       allSame: 'Those videos are already in this edit.',
       pendingLabel: (name: string): string => `Adding ${name}`,
-      loading: (progress: number | null): string =>
-        progress === null
-          ? 'Loading…'
-          : `Loading ${Math.round(progress * 100)}%`,
+      pendingDownloaded: (name: string, fraction: number): string =>
+        `Adding ${name}, ${Math.round(fraction * 100)}% downloaded`,
+      /** What a tile's bar counts: its download, then its analysis. */
+      stage: { loading: 'Loading', analysing: 'Analysing' },
+      percent: (progress: number): string => `${Math.round(progress * 100)}%`,
+      ready: 'Ready',
       waiting: (n: number): string =>
         `Waiting for ${n} ${n === 1 ? 'video' : 'videos'}…`,
       pendingFailed: (name: string): string => `Couldn’t read ${name}`,

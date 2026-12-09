@@ -17,7 +17,13 @@ export type InputSpec = (
       /** Needs a token; the page gets a new one after this many requests. */
       token?: number;
     }
-  | { kind: 'loader'; path: string; id?: string }
+  | {
+      kind: 'loader';
+      path: string;
+      id?: string;
+      /** Handed over as a slow Response (about 320 KB/s). */
+      trickle?: boolean;
+    }
 ) &
   SongSpec;
 
@@ -141,10 +147,14 @@ export async function mount(
 }
 
 /** Waits until the edit is made and on screen. */
+/**
+ * The edit is made and every video is in. The timeline (and Export) shows
+ * at once, so wait for Export to turn on, not just to show.
+ */
 export async function editorReady(page: Page): Promise<void> {
   await expect(
     page.getByRole('button', { name: /^Export/ }).first(),
-  ).toBeVisible({
+  ).toBeEnabled({
     timeout: 90_000,
   });
 }

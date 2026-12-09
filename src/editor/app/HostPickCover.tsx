@@ -23,10 +23,9 @@ export function HostPickCover({
   const { hostPick } = useServices();
   const active = useStore(hostPick, s => s.active);
   const cancel = useStore(hostPick, s => s.cancel);
-  const adding = useStore(hostPick, s => s.adding);
   const keys = useKeyTarget();
   const wasActive = useRef(false);
-  const covered = active !== null || adding !== null;
+  const covered = active !== null;
 
   useEffect(() => {
     if (covered) {
@@ -53,51 +52,21 @@ export function HostPickCover({
   // on the frame run before the shortcuts' own.
   useEffect(() => {
     if (!covered) return;
-    const picking = active !== null;
     const block = (event: Event): void => {
-      if (picking && event instanceof KeyboardEvent && event.key === 'Escape') {
+      if (event instanceof KeyboardEvent && event.key === 'Escape') {
         cancel();
       }
       event.stopImmediatePropagation();
     };
     keys.addEventListener('keydown', block, true);
     return () => keys.removeEventListener('keydown', block, true);
-  }, [covered, active, cancel, keys]);
+  }, [covered, cancel, keys]);
 
   return (
     <>
       <div className={styles.under} inert={covered}>
         {children}
       </div>
-      {adding && !active ? (
-        <div className={styles.cover} aria-busy="true">
-          <span className={styles.spinner} aria-hidden="true" />
-          <p className={styles.title} role="status">
-            {strings.edit.adding.busy(adding.total)}
-          </p>
-          <div
-            className={styles.bar}
-            role="progressbar"
-            aria-label={strings.edit.adding.progressLabel}
-            aria-valuemin={0}
-            aria-valuemax={adding.total}
-            aria-valuenow={adding.done}
-            aria-valuetext={strings.edit.adding.progress(
-              adding.done,
-              adding.total,
-            )}
-          >
-            <span
-              style={{
-                width: `${Math.round((adding.done / adding.total) * 100)}%`,
-              }}
-            />
-          </div>
-          <p className={styles.text}>
-            {strings.edit.adding.progress(adding.done, adding.total)}
-          </p>
-        </div>
-      ) : null}
       {active ? (
         <div className={styles.cover} role="status">
           <p className={styles.text}>

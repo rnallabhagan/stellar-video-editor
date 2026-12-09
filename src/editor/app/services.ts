@@ -117,6 +117,27 @@ export type RequestMusic = (hooks: {
   onProgress?: (fraction: number) => void;
 }) => Promise<Track | null>;
 
+/** A video the host picked for Add clips, not downloaded yet. */
+export type PickedVideo = {
+  name: string;
+  /** The host's picture of it, for its tile while it loads. */
+  thumbnail: string | null;
+  /**
+   * Downloads it into the media library (again on Retry); [onProgress]
+   * gets 0–1. Rejects (already reported to the host) when it can't.
+   */
+  read: (onProgress: (fraction: number) => void) => Promise<{
+    uri: string;
+    name: string;
+    /**
+     * Settles once it's all downloaded: it answers as soon as it can be
+     * read, and is analysed while the rest comes in. Rejects (already
+     * reported) if the download stops; the video is forgotten then.
+     */
+    complete: Promise<void>;
+  }>;
+};
+
 export type Services = {
   projects: ProjectRepository;
   analysisCache: AnalysisCache;
@@ -164,10 +185,11 @@ export type Services = {
    */
   incoming: IncomingStoreApi;
   /**
-   * Asks the host for more videos (Add clips) and adds them to the media
-   * library; null when the host can't hand any over.
+   * Asks the host for more videos (Add clips); null when the host can't
+   * hand any over. Answers as soon as the host's picker does: each video
+   * is downloaded into the media library when its tile asks (`read`).
    */
-  requestVideos: (() => Promise<{ uri: string; name: string }[]>) | null;
+  requestVideos: (() => Promise<PickedVideo[]>) | null;
   /**
    * Asks the host for a song (Music → From your library), reads and
    * analyses it; the track, or null when cancelled or it failed (the host
@@ -328,6 +350,7 @@ export function createServices(
       history,
       analysis,
       pending,
+      media,
       mode: () => editingMode.getState().mode,
     }),
     pending,

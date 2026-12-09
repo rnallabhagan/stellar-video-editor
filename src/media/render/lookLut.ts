@@ -103,11 +103,26 @@ export function bakeLut(
   return out;
 }
 
-/** Vignette and grain (0–1), drawn per pixel by the shader. */
+/** Filters drawn by the shader instead of a colour LUT, in style order (1…). */
+export const DRAWN_FILTERS = [
+  'drawing',
+  'cartoon',
+  'smooth',
+  'painting',
+  'watercolour',
+  'comic',
+  'neon',
+] as const;
+
+/** Vignette, grain and the drawn filter (style 1…, 0 = none), drawn per pixel by the shader. */
 export function spatialOf(clip: TimelineClip): {
   vignette: number;
   grain: number;
+  style: number;
+  amount: number;
 } {
-  const { vignette, grain } = lookOf(clip).adjust;
-  return { vignette, grain };
+  const l = lookOf(clip);
+  const { vignette, grain } = l.adjust;
+  const style = (DRAWN_FILTERS as readonly string[]).indexOf(l.filterId) + 1;
+  return { vignette, grain, style, amount: style > 0 ? l.filterIntensity : 0 };
 }

@@ -1,14 +1,18 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { EditorRoot } from './editor/app/EditorRoot';
-import { createServices, type Services } from './editor/app/services';
+import {
+  createServices,
+  type PickedVideo,
+  type Services,
+} from './editor/app/services';
 import {
   createViewStore,
   requestClose,
   type CloseEvent,
 } from './editor/app/view';
 import { loadEditorFonts } from './editor/host/fonts';
-import { runHostPick, startAdding } from './editor/host/hostPick';
+import { runHostPick } from './editor/host/hostPick';
 import {
   readInput,
   resolveLimits,
@@ -228,37 +232,6 @@ export function createStellarEditor(
     });
 
   /** Reads inputs into the media library; failures go to onError, one each. */
-  const addInputs = async (
-    batch: readonly HostInput[],
-    ids: readonly string[],
-    onRead?: () => void,
-  ): Promise<{ added: { uri: string; name: string }[]; errors: unknown[] }> => {
-    const results = await Promise.allSettled(
-      batch.map(async (input, i) => {
-        const read = await readInput(input, {
-          signal: aborter.signal,
-          maxFileSizeBytes: limits.maxFileSizeBytes,
-        });
-        onRead?.();
-        const uri = await services.mediaLibrary.add({
-          file: read.file,
-          name: read.name,
-          id: ids[i],
-        });
-        await checkLength(uri, input);
-        if (input.hostId) hostIds.set(uri, input.hostId);
-        return { uri, name: read.name };
-      }),
-    );
-    const added: { uri: string; name: string }[] = [];
-    const errors: unknown[] = [];
-    for (const result of results) {
-      if (result.status === 'fulfilled') added.push(result.value);
-      else errors.push(result.reason);
-    }
-    return { added, errors };
-  };
-
   /**
    * Reads one song and adds it to "Your music": a song already there
    * (same id) isn't read again. Throws EditorError.
@@ -393,10 +366,6 @@ export function createStellarEditor(
               return null;
             })) ?? [];
           if (more.length === 0 || destroyed) return [];
-          // From here until they've joined the edit, the editor is covered
-          // (Adding N clips…): the host's files are read, then analysed.
-          // The editor ends it (useAddVideos).
-          startAdding(services.hostPick, more.length);
           let batch: HostInput[];
           try {
             batch = validateInputs(more, { ...limits, maxFiles: maxCount });
@@ -409,9 +378,41 @@ export function createStellarEditor(
               ? input.id
               : fingerprint(input),
           );
-          const { added, errors } = await addInputs(batch, ids);
-          errors.forEach(report);
-          return added;
+          // Each one is downloaded when the editor asks (its tile shows at
+          // once, "45% Loading"), and again on Retry.
+          return batch.map(
+            (input, i): PickedVideo => ({
+              name: input.name,
+              thumbnail: input.thumbnailUrl ?? null,
+              read: async onProgress => {
+                try {
+                  const read = await readInput(input, {
+                    signal: aborter.signal,
+                    maxFileSizeBytes: limits.maxFileSizeBytes,
+                    onProgress,
+                    stream: true,
+                  });
+                  const uri = await services.mediaLibrary.add({
+                    file: read.file,
+                    name: read.name,
+                    id: ids[i],
+                  });
+                  const complete = whenDownloaded(uri, read.complete);
+                  complete.catch((error: unknown) => {
+                    if (!quiet(error)) report(error);
+                  });
+                  await checkLength(uri, input);
+                  if (input.hostId) hostIds.set(uri, input.hostId);
+                  return { uri, name: read.name, complete };
+                } catch (error) {
+                  if (!(isEditorError(error) && error.code === 'E_CANCELLED')) {
+                    report(error);
+                  }
+                  throw error;
+                }
+              },
+            }),
+          );
         }
       : null,
   });
@@ -532,6 +533,27 @@ export function createStellarEditor(
     return true;
   };
 
+  /**
+   * A video read while it downloads: once it's all in, its uri reads the
+   * finished file. If the download stops, the video is forgotten (so a
+   * Retry downloads it again) and the promise rejects with why.
+   */
+  const whenDownloaded = async (
+    uri: string,
+    complete: Promise<Blob> | undefined,
+  ): Promise<void> => {
+    if (!complete) return;
+    try {
+      services.mediaLibrary.replace(uri, await complete);
+    } catch (error) {
+      services.mediaLibrary.remove(uri);
+      throw error;
+    }
+  };
+  /** Not worth telling anyone: the editor closed, or the user cancelled. */
+  const quiet = (error: unknown): boolean =>
+    destroyed || (isEditorError(error) && error.code === 'E_CANCELLED');
+
   const loadOne = async (input: HostInput, i: number): Promise<void> => {
     const incoming = services.incoming;
     try {
@@ -540,11 +562,19 @@ export function createStellarEditor(
         maxFileSizeBytes: limits.maxFileSizeBytes,
         onProgress: fraction =>
           incoming.getState().setProgress(input.id, fraction),
+        // Analysed while it downloads (a few frames in, a few analysed).
+        stream: true,
       });
       const uri = await services.mediaLibrary.add({
         file: read.file,
         name: read.name,
         id: stableIds[i],
+      });
+      whenDownloaded(uri, read.complete).catch((error: unknown) => {
+        if (quiet(error)) return;
+        firstFailure ??= error;
+        incoming.getState().fail(input.id);
+        if (!closeIfNoneLeft()) report(error);
       });
       await checkLength(uri, input);
       if (destroyed) return;

@@ -41,6 +41,7 @@ export {
   withBlockCache,
   type RangeReader,
 } from './remote/remoteMedia';
+export { GrowingFile } from './remote/growingFile';
 export { filterStillOf, thumbnailOf } from './thumbnails/thumbnails';
 export {
   drawTexts,

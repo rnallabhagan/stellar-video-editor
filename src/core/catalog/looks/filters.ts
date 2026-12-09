@@ -14,6 +14,51 @@ export const FILTER_CATEGORIES: readonly FilterCategory[] = [
 ];
 
 export const FILTERS: readonly Filter[] = [
+  // Drawn looks (2026-12-03, Drawing … Neon): no colour recipe; the renderers' picture pass
+  // draws them at the filter's strength (Android VignetteSharpen, iOS frame
+  // kernel, web compositor), so they also play live and export the same.
+  {
+    id: 'drawing',
+    name: 'Drawing',
+    categories: ['essentials'],
+    recipe: {},
+  },
+  {
+    id: 'cartoon',
+    name: 'Cartoon',
+    categories: ['essentials'],
+    recipe: {},
+  },
+  {
+    id: 'smooth',
+    name: 'Smooth',
+    categories: ['essentials'],
+    recipe: {},
+  },
+  {
+    id: 'painting',
+    name: 'Painting',
+    categories: ['essentials'],
+    recipe: {},
+  },
+  {
+    id: 'watercolour',
+    name: 'Watercolour',
+    categories: ['essentials'],
+    recipe: {},
+  },
+  {
+    id: 'comic',
+    name: 'Comic',
+    categories: ['essentials'],
+    recipe: {},
+  },
+  {
+    id: 'neon',
+    name: 'Neon',
+    categories: ['essentials'],
+    recipe: {},
+  },
   {
     id: 'clean',
     name: 'Clean',

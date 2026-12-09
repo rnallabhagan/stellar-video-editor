@@ -6,6 +6,8 @@ import {
 import { MediaError } from '../errors';
 import { asMediaError, type MediaBlob } from '../probe/probe';
 import { sourceOf } from '../remote/remoteMedia';
+import { drawnPixels } from '../render/drawnLook';
+import { DRAWN_FILTERS } from '../render/lookLut';
 
 /** JPEG quality for stills: small enough to keep in a project record. */
 const JPEG_QUALITY = 0.82;
@@ -100,7 +102,9 @@ export async function filterStillOf(
     from.width,
     from.height,
   );
-  applyRecipeToPixels(image.data, filter.recipe);
+  const drawn = (DRAWN_FILTERS as readonly string[]).indexOf(filterId) + 1;
+  if (drawn > 0) drawnPixels(image.data, image.width, image.height, drawn);
+  else applyRecipeToPixels(image.data, filter.recipe);
   const canvas = new OffscreenCanvas(image.width, image.height);
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new MediaError('E_RENDER', 'No 2D canvas.');

@@ -1,4 +1,9 @@
-import { RemoteMedia, withBlockCache, type MediaBlob } from 'stellar-media-web';
+import {
+  GrowingFile,
+  RemoteMedia,
+  withBlockCache,
+  type MediaBlob,
+} from 'stellar-media-web';
 import { EditorError } from '../../errors';
 import {
   HttpFailure,
@@ -362,6 +367,53 @@ async function readBody(
   return new Blob(parts as BlobPart[], { type });
 }
 
+/**
+ * A response's body as a file readable while it downloads (GrowingFile):
+ * the analysis reads the first frames while the rest comes in. [done]
+ * settles with the whole Blob (or the download's failure); [onProgress]
+ * follows received ÷ [totalBytes].
+ */
+function streamBody(
+  response: Response,
+  totalBytes: number,
+  signal: AbortSignal,
+  onProgress: (fraction: number) => void,
+): { file: GrowingFile; done: Promise<Blob> } {
+  const type = response.headers.get('Content-Type') ?? '';
+  const file = new GrowingFile(totalBytes, type);
+  const done = (async (): Promise<Blob> => {
+    if (!response.body) {
+      const blob = await response.blob();
+      file.push(new Uint8Array(await blob.arrayBuffer()));
+      onProgress(1);
+      return file.finish();
+    }
+    const reader = response.body.getReader();
+    const stop = (): void => {
+      reader.cancel().catch(() => undefined);
+    };
+    signal.addEventListener('abort', stop, { once: true });
+    try {
+      for (;;) {
+        const { done: end, value } = await reader.read();
+        if (end) break;
+        if (file.loaded + value.byteLength > totalBytes) {
+          throw new Error('The download is larger than its size.');
+        }
+        file.push(value);
+        onProgress(file.loaded / totalBytes);
+      }
+      return file.finish();
+    } finally {
+      signal.removeEventListener('abort', stop);
+    }
+  })();
+  done.catch((error: unknown) =>
+    file.fail(error instanceof Error ? error : new Error(String(error))),
+  );
+  return { file, done };
+}
+
 /** Resolves with the promise, or rejects with E_CANCELLED as soon as the signal aborts. */
 function untilAborted<T>(
   promise: Promise<T>,
@@ -386,6 +438,17 @@ function untilAborted<T>(
   });
 }
 
+/** An opened input. */
+export type ReadInput = {
+  file: MediaBlob;
+  name: string;
+  /**
+   * Still downloading (`stream`): the whole file once it's in. Rejects
+   * (an EditorError) if the download stops; the file's reads fail then too.
+   */
+  complete?: Promise<Blob>;
+};
+
 /**
  * Opens one input. A URL is read in byte ranges as it's needed (a
  * RemoteMedia), or whole when its server doesn't answer ranges. Called at
@@ -400,8 +463,13 @@ export async function readInput(
     noun?: InputNoun;
     /** Download progress, 0–1 (reaches 1 once the file is in). */
     onProgress?: (fraction: number) => void;
+    /**
+     * Answer as soon as a download of known size starts: the file is read
+     * while it comes in, and [ReadInput.complete] settles once it's all in.
+     */
+    stream?: boolean;
   },
-): Promise<{ file: MediaBlob; name: string }> {
+): Promise<ReadInput> {
   const { signal, maxFileSizeBytes } = options;
   const progress = (fraction: number): void =>
     options.onProgress?.(Math.min(1, Math.max(0, fraction)));
@@ -423,6 +491,19 @@ export async function readInput(
     new EditorError('E_URI_ACCESS', `${which}: ${reason}`, { inputId, cause });
   const guard = <T>(promise: Promise<T>): Promise<T> =>
     untilAborted(promise, signal, cancelled);
+  /** Readable now, while it downloads (options.stream). */
+  const streamed = (response: Response, total: number): ReadInput => {
+    const { file, done } = streamBody(response, total, signal, progress);
+    return {
+      file: new RemoteMedia(file, input.name, 0),
+      name: input.name,
+      complete: done.catch((error: unknown) => {
+        throw signal.aborted
+          ? cancelled()
+          : noAccess(`the ${thing} could not be downloaded.`, error);
+      }),
+    };
+  };
 
   if (signal.aborted) throw cancelled();
 
@@ -450,9 +531,19 @@ export async function readInput(
           loaded.body?.cancel().catch(() => undefined);
           throw noAccess(`the server answered HTTP ${loaded.status}.`);
         }
+        const length = Number(loaded.headers.get('Content-Length'));
+        const total =
+          Number.isFinite(length) && length > 0 ? length : input.sizeBytes;
+        if (total !== undefined && total > maxFileSizeBytes) {
+          loaded.body?.cancel().catch(() => undefined);
+          throw tooLarge();
+        }
+        if (options.stream && total !== undefined) {
+          return streamed(loaded, total);
+        }
         try {
           file = await guard(
-            readBody(loaded, input.sizeBytes, maxFileSizeBytes, progress),
+            readBody(loaded, total, maxFileSizeBytes, progress),
           );
         } catch (error) {
           if (signal.aborted) throw cancelled();
@@ -533,15 +624,19 @@ export async function readInput(
         discard();
         throw tooLarge();
       }
+      const total =
+        Number.isFinite(length) && length > 0 ? length : input.sizeBytes;
+      if (options.stream && total !== undefined && !local) {
+        if (total > maxFileSizeBytes) {
+          discard();
+          throw tooLarge();
+        }
+        return streamed(response, total);
+      }
       let file: Blob;
       try {
         file = await guard(
-          readBody(
-            response,
-            Number.isFinite(length) && length > 0 ? length : input.sizeBytes,
-            maxFileSizeBytes,
-            progress,
-          ),
+          readBody(response, total, maxFileSizeBytes, progress),
         );
       } catch (error) {
         if (signal.aborted) throw cancelled();

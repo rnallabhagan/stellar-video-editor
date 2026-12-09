@@ -388,7 +388,13 @@ export function VideoLane({
             className={styles.pending}
             data-failed={failed || undefined}
             role="group"
-            aria-label={failed ? sa.pendingFailed(name) : sa.pendingLabel(name)}
+            aria-label={
+              failed
+                ? sa.pendingFailed(name)
+                : p.downloaded !== undefined
+                ? sa.pendingDownloaded(name, p.downloaded)
+                : sa.pendingLabel(name)
+            }
             aria-busy={!failed}
             style={{
               left: xOf(starts[clips.length], px) + k * slot,
@@ -430,11 +436,32 @@ export function VideoLane({
                   <Icon name="close" size={14} />
                 </button>
               </span>
-            ) : p.loading ? (
+            ) : (
               <>
+                {/* "45% Analysing": the number first, so a narrow tile
+                    cuts the word, never the number. */}
                 <span className={styles.pendingNote}>
-                  {sa.loading(p.progress)}
+                  {p.stage !== 'loading' && p.progress === 1 ? (
+                    sa.ready
+                  ) : (
+                    <>
+                      {p.progress !== null ? (
+                        <span className={styles.pendingPercent}>
+                          {sa.percent(p.progress)}{' '}
+                        </span>
+                      ) : null}
+                      {sa.stage[p.stage ?? 'analysing']}
+                      {p.progress === null ? '…' : ''}
+                    </>
+                  )}
                 </span>
+                {p.downloaded !== undefined ? (
+                  <span
+                    className={`${styles.pendingBar} ${styles.pendingBuffered}`}
+                    style={{ transform: `scaleX(${p.downloaded})` }}
+                    aria-hidden="true"
+                  />
+                ) : null}
                 {p.progress !== null ? (
                   <span
                     className={styles.pendingBar}
@@ -443,13 +470,7 @@ export function VideoLane({
                   />
                 ) : null}
               </>
-            ) : p.progress !== null ? (
-              <span
-                className={styles.pendingBar}
-                style={{ transform: `scaleX(${p.progress})` }}
-                aria-hidden="true"
-              />
-            ) : null}
+            )}
           </div>
         );
       })}

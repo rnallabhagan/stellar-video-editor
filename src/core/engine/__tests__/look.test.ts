@@ -100,9 +100,9 @@ describe('filters', () => {
     }
   });
 
-  it('has 10–15 filters with unique ids and categories', () => {
+  it('has 14 colour filters + 7 drawn ones with unique ids and categories', () => {
     expect(FILTERS.length).toBeGreaterThanOrEqual(10);
-    expect(FILTERS.length).toBeLessThanOrEqual(15);
+    expect(FILTERS.length).toBeLessThanOrEqual(21);
     expect(new Set(FILTERS.map(f => f.id)).size).toBe(FILTERS.length);
     FILTERS.forEach(f => {
       expect(f.id).toMatch(/^[a-z0-9-]+$/);

@@ -59,9 +59,11 @@ test.describe('a host page', () => {
       { kind: 'url', path: `${VIDEOS.b.path}?slow=1500` },
       { kind: 'url', path: `${VIDEOS.c.path}?slow=1500` },
     ]);
-    const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
-    await expect(cancel).toBeVisible({ timeout: 30_000 });
-    await cancel.click();
+    // The timeline is open at once; closing it while the edit is made cancels.
+    await expect(
+      page.getByRole('group', { name: /^Adding / }).first(),
+    ).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Close editor' }).click();
     await expect
       .poll(async () => (await closes(page)).map(c => c.reason))
       .toEqual(['cancelled']);
@@ -159,6 +161,10 @@ test.describe('videos by URL', () => {
       { kind: 'url', path: VIDEOS.a.path },
       { kind: 'url', path: `${VIDEOS.b.path}?status=403`, id: 'denied' },
     ]);
+    // Its tile stays, failed, with Retry and Remove; Export waits for it.
+    const failed = page.getByRole('group', { name: /^Couldn’t read / });
+    await expect(failed).toBeVisible({ timeout: 30_000 });
+    await failed.getByRole('button', { name: /^Remove / }).click();
     await editorReady(page);
     const reported = await errors(page);
     expect(reported).toHaveLength(1);
@@ -199,6 +205,17 @@ test.describe('other inputs', () => {
     ]);
     await editorReady(page);
     expect(await page.evaluate(() => window.harness.loads)).toBe(2);
+  });
+
+  test('a slow download is analysed while it comes in', async ({ page }) => {
+    await mount(page, [{ kind: 'loader', path: VIDEOS.c.path, trickle: true }]);
+    // The tile shows its analysis while part of the file is still to come.
+    const tile = page.getByRole('group', { name: /% downloaded$/ });
+    await expect(tile).toBeVisible({ timeout: 15_000 });
+    await expect(tile).toContainText(/[1-9]\d?% Analysing/, {
+      timeout: 15_000,
+    });
+    await editorReady(page);
   });
 
   test('file, URL and loader inputs in one edit, exported', async ({
@@ -300,17 +317,15 @@ test.describe('the host’s own picker', () => {
       ]),
     );
     await expect(waiting).toBeHidden();
-    // Then covered until it has joined the edit: nothing can be pressed.
-    const adding = page.getByRole('progressbar', {
-      name: 'Clips added so far',
-    });
-    await expect(adding).toBeVisible();
-    await expect(page.locator('[inert]')).toHaveCount(1);
-    await expect(page.getByText('1 clip added.')).toBeVisible({
+    // Its tile is on the timeline at once (loading, then analysing), and
+    // the editor stays usable; its highlights replace the tile.
+    const tile = page.getByRole('group', { name: /^Adding clip-c/ });
+    await expect(tile).toBeVisible();
+    await expect(page.locator('[inert]')).toHaveCount(0);
+    await expect(page.getByText(/^\d+ clips? added\.$/)).toBeVisible({
       timeout: 60_000,
     });
-    await expect(adding).toBeHidden();
-    await expect(page.locator('[inert]')).toHaveCount(0);
+    await expect(tile).toBeHidden();
 
     // The next pick knows what the edit holds; Escape cancels it.
     await addClips.click();

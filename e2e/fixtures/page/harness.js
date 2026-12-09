@@ -66,7 +66,27 @@ async function toInput(spec) {
         ...ids(spec),
         load: async signal => {
           harness.loads += 1;
-          return (await fetch(spec.path, { signal })).blob();
+          const response = await fetch(spec.path, { signal });
+          if (!spec.trickle) return response.blob();
+          // A slow download handed over as a Response: about 32 KB every
+          // 100 ms, so the editor can analyse while it comes in.
+          const bytes = new Uint8Array(await response.arrayBuffer());
+          let at = 0;
+          const body = new ReadableStream({
+            async pull(controller) {
+              await new Promise(r => setTimeout(r, 100));
+              const next = bytes.subarray(at, at + 32 * 1024);
+              at += next.byteLength;
+              controller.enqueue(next.slice());
+              if (at >= bytes.length) controller.close();
+            },
+          });
+          return new Response(body, {
+            headers: {
+              'Content-Length': String(bytes.length),
+              'Content-Type': response.headers.get('Content-Type') ?? '',
+            },
+          });
         },
       };
     default:

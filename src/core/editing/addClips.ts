@@ -10,6 +10,7 @@ import {
 import { isPhotoUri } from '../engine/photos';
 import { PRESETS } from '../engine/presets';
 import { gridFor } from '../engine/trim';
+import type { MediaEngine } from '../ports/media';
 import type { AnalysisService } from '../services/analysis';
 import type { EditStoreApi } from '../state/editStore';
 import type { HistoryStoreApi } from '../state/historyStore';
@@ -52,6 +53,13 @@ export type ClipAdder = {
   addPartAt: (uri: string, at: number) => number | null;
   /** Reads a failed placeholder's video again. True when its part joined. */
   retryPending: (id: string) => Promise<boolean>;
+  /**
+   * The video of placeholder [id] (shown while the host downloaded it) is
+   * in as [uri]: analyses it in that tile ("45% Analysing") and puts its
+   * highlights in. Returns how many moments joined, null if unreadable
+   * (the tile stays, failed).
+   */
+  addPending: (id: string, uri: string) => Promise<number | null>;
 };
 
 export function createClipAdder({
@@ -59,12 +67,15 @@ export function createClipAdder({
   history,
   analysis,
   pending,
+  media,
   mode = () => 'standard',
 }: {
   edit: EditStoreApi;
   history: HistoryStoreApi;
   analysis: Pick<AnalysisService, 'analyzeWithCache'>;
   pending?: PendingClipsStoreApi;
+  /** Analysis progress, shown on each placeholder ("45% Analysing"). */
+  media?: Pick<MediaEngine, 'onAnalyzeProgress'>;
   /** The editing mode now: Standard never ranks by faces. */
   mode?: () => EditingMode;
 }): ClipAdder {
@@ -119,8 +130,32 @@ export function createClipAdder({
    * Reads [uri] and puts its highlights in (one Undo step). Returns how
    * many moments joined, or null when it couldn't be read.
    */
-  const readOne = async (uri: string): Promise<number | null> => {
-    const r = await analysis.analyzeWithCache(uri).catch(() => null);
+  /** One analysis at a time: videos added together queue up. */
+  let queue: Promise<unknown> = Promise.resolve();
+  const analyse = (
+    uri: string,
+    id: string | undefined,
+  ): ReturnType<AnalysisService['analyzeWithCache']> => {
+    const run = queue.then(async () => {
+      // Its turn: 0 % (it waited with a spinner).
+      if (id) pending?.getState().setProgress(id, 0);
+      const stop = media?.onAnalyzeProgress(event => {
+        if (id && event.uri === uri) {
+          pending?.getState().setProgress(id, event.progress);
+        }
+      });
+      try {
+        return await analysis.analyzeWithCache(uri);
+      } finally {
+        stop?.();
+      }
+    });
+    queue = run.catch(() => undefined);
+    return run;
+  };
+
+  const readOne = async (uri: string, id?: string): Promise<number | null> => {
+    const r = await analyse(uri, id).catch(() => null);
     if (!r) return null;
     const now = edit.getState();
     const timeline = now.timeline;
@@ -150,7 +185,7 @@ export function createClipAdder({
       let added = 0;
       let unreadable = 0;
       for (const [i, uri] of fresh.entries()) {
-        const got = await readOne(uri);
+        const got = await readOne(uri, ids[i]);
         if (got === null) {
           unreadable += 1;
           if (ids[i]) pending?.getState().fail(ids[i]);
@@ -167,13 +202,21 @@ export function createClipAdder({
       const p = pending?.getState().pending.find(x => x.id === id);
       if (!p || !pending) return false;
       pending.getState().retry(id);
-      const got = await readOne(p.uri);
+      const got = await readOne(p.uri, id);
       if (got === null) {
         pending.getState().fail(id);
         return false;
       }
       pending.getState().remove(id);
       return got > 0;
+    },
+
+    async addPending(id, uri) {
+      pending?.getState().analysing(id, uri);
+      const got = await readOne(uri, id);
+      if (got === null) pending?.getState().fail(id);
+      else pending?.getState().remove(id);
+      return got;
     },
 
     addPartAt(uri, at) {

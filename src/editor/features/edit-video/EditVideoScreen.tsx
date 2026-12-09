@@ -117,7 +117,6 @@ import { TopBar } from '../../ui/TopBar';
 import { clipTitle } from '../making-video/makingRows';
 import { clipStates } from '../making-video/makingRows';
 import type { PendingClip } from 'stellar-core/state/pendingClipsStore';
-import { addingProgress } from '../../host/hostPick';
 import { useAddVideos } from '../../host/useAddVideos';
 import { ClipBin, type BinSource } from './ClipBin';
 import { ClipPanel, type ClipPanelInfo, type ClipTab } from './ClipPanel';
@@ -413,7 +412,7 @@ export function EditVideoScreen(): ReactElement {
     [makingView, track, target],
   );
   // Placeholders on the timeline for the videos not in the edit yet: the
-  // host's still downloading ("Loading 45%") or failed (Retry / Remove),
+  // host's still downloading ("45% Loading") or failed (Retry / Remove),
   // and, while the edit is made, the ones being analysed; once it's made,
   // the ones Add clips is reading (services.pending).
   const incomingVideos = useStore(services.incoming, s => s.videos);
@@ -428,7 +427,7 @@ export function EditVideoScreen(): ReactElement {
       thumbnail: v.thumbnail,
       progress: v.progress,
       status: v.status === 'failed' ? 'failed' : 'reading',
-      loading: true,
+      stage: 'loading',
     });
     if (!makingView) {
       return [
@@ -437,7 +436,11 @@ export function EditVideoScreen(): ReactElement {
       ];
     }
     const states = clipStates(making);
-    const analysing = (uri: string, name?: string): PendingClip[] => {
+    const analysing = (
+      uri: string,
+      name?: string,
+      downloaded?: number | null,
+    ): PendingClip[] => {
       const i = making.uris.indexOf(uri);
       const state = i >= 0 ? states[i] : 'pending';
       if (state === 'skipped') return []; // left out of the edit
@@ -450,6 +453,11 @@ export function EditVideoScreen(): ReactElement {
           progress:
             state === 'done' ? 1 : state === 'now' ? making.current : null,
           status: 'reading',
+          stage: 'analysing',
+          // Still coming in while it's analysed: the fainter bar.
+          ...(downloaded !== null && downloaded !== undefined && downloaded < 1
+            ? { downloaded }
+            : {}),
         },
       ];
     };
@@ -458,22 +466,26 @@ export function EditVideoScreen(): ReactElement {
       return making.uris.flatMap(uri => analysing(uri));
     }
     return incomingVideos.flatMap(v =>
-      v.status === 'handed' && v.uri ? analysing(v.uri, v.name) : [notIn(v)],
+      v.status === 'handed' && v.uri
+        ? analysing(v.uri, v.name, v.progress)
+        : [notIn(v)],
     );
   }, [makingView, making, incomingVideos, chosenClips, pending]);
   // A frame of each read video that has no picture from the host.
   const blockStillRequests = blocksWithoutStills
-    .filter(b => !b.thumbnail && !b.loading)
+    .filter(b => !b.thumbnail && b.stage !== 'loading')
     .map(b => ({ uri: b.uri, sec: 1 }));
   const blockStills = useStills(blockStillRequests, STILL_WIDTH);
   const blocks: PendingClip[] = blocksWithoutStills.map(b =>
-    b.thumbnail || b.loading
+    b.thumbnail || b.stage === 'loading'
       ? b
       : { ...b, thumbnail: blockStills.srcOf({ uri: b.uri, sec: 1 }) ?? null },
   );
   /** Videos still on their way in (downloading): Export and Best parts wait. */
-  const loadingCount = incomingVideos.filter(
-    v => v.status === 'loading',
+  const loadingCount = blocks.filter(
+    b =>
+      b.status === 'reading' &&
+      (b.stage === 'loading' || b.downloaded !== undefined),
   ).length;
   /** Anything not in the edit yet, failed ones included (Retry / Remove first). */
   const notInEdit = blocks.length;
@@ -1089,37 +1101,15 @@ export function EditVideoScreen(): ReactElement {
   };
 
   // Add clips: +, ⌘O. The host hands the videos over (onRequestFiles).
-  /** Adds videos to the edit; settles once each has joined or failed. */
-  const addUris = async (
-    uris: string[],
-    onRead?: (done: number, total: number) => void,
-  ): Promise<void> => {
-    if (uris.length === 0) return;
-    // The same file picked again has the same uri (mediaLibrary).
-    const same = uris.filter(
-      (u, i) => uris.indexOf(u) !== i || signals.some(x => x.uri === u),
-    ).length;
-    if (same === uris.length) {
-      showToast(t.adding.allSame);
-      return;
-    }
-    // Placeholders show on the timeline at once (services.pending).
-    await adder.addVideos(uris, onRead).then(
-      r =>
-        showToast(
-          (r.added === 0
-            ? t.adding.noneAdded
-            : t.adding.added(r.added) +
-              (r.unreadable > 0 ? t.adding.unreadable(r.unreadable) : '')) +
-            (same > 0 ? t.adding.skippedSame(same) : ''),
-        ),
-      () => showToast(t.adding.failed),
-    );
-  };
-  const addVideos = useAddVideos(videos =>
-    addUris(
-      videos.map(v => v.uri),
-      (done, total) => addingProgress(services.hostPick, done, total),
+  const addVideos = useAddVideos(r =>
+    showToast(
+      (r.added === 0 && r.unreadable === 0 && r.same > 0
+        ? t.adding.allSame
+        : r.added === 0
+        ? t.adding.noneAdded
+        : t.adding.added(r.added) +
+          (r.unreadable > 0 ? t.adding.unreadable(r.unreadable) : '')) +
+        (r.same > 0 && r.added > 0 ? t.adding.skippedSame(r.same) : ''),
     ),
   );
   const addPart = (uri: string, at: number): void => {
@@ -2469,6 +2459,7 @@ export function EditVideoScreen(): ReactElement {
               services.incoming.getState().retry(pid.slice(INCOMING.length));
               return;
             }
+            if (addVideos.retry(pid)) return; // its download failed
             adder.retryPending(pid).then(
               ok => {
                 if (ok) showToast(t.adding.added(1));

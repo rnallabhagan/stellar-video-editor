@@ -130,3 +130,94 @@ describe('adding clips without re-making the edit', () => {
     expect(adder.addPartAt('v://unknown', 0)).toBeNull();
   });
 });
+
+describe('a video the host downloaded into its own tile', () => {
+  it('shows Loading, then its analysis on the same tile, then joins', async () => {
+    const listeners = new Set<(e: { uri: string; progress: number }) => void>();
+    const tiles = createPendingClipsStore();
+    const steps: string[] = [];
+    const slow = createClipAdder({
+      edit,
+      history,
+      pending: tiles,
+      media: {
+        onAnalyzeProgress: handler => {
+          const h = handler as (e: { uri: string; progress: number }) => void;
+          listeners.add(h);
+          return () => listeners.delete(h);
+        },
+      },
+      analysis: {
+        analyzeWithCache: async uri => {
+          for (const progress of [0.25, 0.5]) {
+            listeners.forEach(l => l({ uri, progress }));
+            listeners.forEach(l => l({ uri: 'other', progress: 0.9 }));
+          }
+          return { signals: library[uri], fromCache: false };
+        },
+      },
+    });
+    const stop = tiles.subscribe(s => {
+      const t = s.pending[0];
+      if (t) steps.push(`${t.stage}:${t.progress}`);
+    });
+    const [id] = tiles
+      .getState()
+      .start(['picking:1'], [{ name: 'new.mp4', stage: 'loading' }]);
+    tiles.getState().setProgress(id, 0.45);
+    tiles.getState().setProgress(id, 0.3); // never backwards
+    const got = await slow.addPending(id, 'v://new');
+    stop();
+
+    expect(steps).toEqual([
+      'loading:null', // "Loading…" until the first progress
+      'loading:0.45',
+      'analysing:0',
+      'analysing:0.25',
+      'analysing:0.5',
+    ]);
+    expect(got).toBeGreaterThan(0);
+    expect(tiles.getState().pending).toEqual([]);
+    expect(clipsOf('v://new').length).toBe(got);
+  });
+
+  it('an unreadable one stays, failed, and Retry analyses it again', async () => {
+    const [id] = pending
+      .getState()
+      .start(['picking:2'], [{ name: 'gone.mp4', stage: 'loading' }]);
+    expect(await adder.addPending(id, 'v://gone')).toBeNull();
+    expect(pending.getState().pending[0]).toMatchObject({
+      uri: 'v://gone',
+      status: 'failed',
+      stage: 'analysing',
+    });
+  });
+});
+
+describe('a tile analysed while its video downloads', () => {
+  it('keeps the download as a fainter bar, the analysis as its own', () => {
+    const tiles = createPendingClipsStore();
+    const [id] = tiles
+      .getState()
+      .start(['picking:3'], [{ name: 'big.mp4', stage: 'loading' }]);
+    tiles.getState().setDownload(id, 0.2); // still the tile's own number
+    expect(tiles.getState().pending[0].progress).toBe(0.2);
+    tiles.getState().analysing(id, 'v://big');
+    tiles.getState().setDownload(id, 0.4);
+    tiles.getState().setProgress(id, 0.1);
+    expect(tiles.getState().pending[0]).toMatchObject({
+      stage: 'analysing',
+      progress: 0.1,
+      downloaded: 0.4,
+    });
+    tiles.getState().setDownload(id, 1); // all in: no fainter bar
+    expect(tiles.getState().pending[0].downloaded).toBeUndefined();
+    tiles.getState().fail(id);
+    tiles.getState().retry(id, 'loading');
+    expect(tiles.getState().pending[0]).toMatchObject({
+      stage: 'loading',
+      progress: null,
+      status: 'reading',
+    });
+  });
+});

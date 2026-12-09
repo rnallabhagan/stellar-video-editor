@@ -103,12 +103,15 @@ export function servicesOn(
     requestVideos: async () => {
       const files = hostPicks.get(services) ?? [];
       hostPicks.delete(services);
-      return Promise.all(
-        files.map(async file => ({
-          uri: await services.mediaLibrary.add({ file }),
-          name: file.name,
-        })),
-      );
+      return files.map(file => ({
+        name: file.name,
+        thumbnail: null,
+        read: async onProgress => {
+          const uri = await services.mediaLibrary.add({ file });
+          onProgress(1);
+          return { uri, name: file.name, complete: Promise.resolve() };
+        },
+      }));
     },
   });
   library = services.mediaLibrary;

@@ -240,7 +240,8 @@ export function createVideoMaker({
       add: uri => {
         const s = get();
         if (s.status !== 'reading') return false;
-        if (s.uris.includes(uri)) return true;
+        // Already in this run (a retried download): the caller adds it later.
+        if (s.uris.includes(uri)) return false;
         set({ uris: [...s.uris, uri], durations: [...s.durations, 0] });
         // In the edit's list of videos too (the clip bin, saving).
         const e = edit.getState();

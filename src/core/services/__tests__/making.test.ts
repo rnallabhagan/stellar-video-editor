@@ -369,7 +369,7 @@ describe('createVideoMaker', () => {
       .start(['v:1'], { order: 'given', rankOf: uri => rank[uri] ?? 0 });
     await settle();
     expect(maker.getState().add('v:2')).toBe(true);
-    expect(maker.getState().add('v:2')).toBe(true); // already in: not twice
+    expect(maker.getState().add('v:2')).toBe(false); // already in: not twice
     expect(maker.getState().uris).toEqual(['v:1', 'v:2']);
     pending.shift()?.finish();
     await settle();

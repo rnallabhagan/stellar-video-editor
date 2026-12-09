@@ -113,7 +113,7 @@ describe('createStellarEditor', () => {
         'https://host.test/slow.jpg',
       );
       progress?.(0.45);
-      await waitFor(() => expect(tile?.textContent).toContain('Loading 45%'));
+      await waitFor(() => expect(tile?.textContent).toContain('45% Loading'));
       // The other one failed: its tile waits for Retry / Remove.
       await waitFor(() =>
         expect(find('[aria-label="Couldn’t read broken.mp4"]')).not.toBeNull(),
