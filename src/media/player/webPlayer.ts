@@ -18,10 +18,15 @@ const CLOCK_EVERY_MS = 250;
 /** The live player the editor shows (the phone's `StellarPlayer`). */
 export type WebPlayer = {
   /**
-   * Shows this edit (as stellar-core `forNative` makes it), paused at 0 s.
-   * Resolves with its length once ready.
+   * Shows this edit (as stellar-core `forNative` makes it), paused at
+   * [atSec] (0 by default, kept within its length). Resolves with its
+   * length once that frame is drawn. A reload passes where the playhead
+   * was, so the first clip never flashes up in between.
    */
-  load: (timeline: Timeline) => Promise<{ durationSec: number }>;
+  load: (
+    timeline: Timeline,
+    atSec?: number,
+  ) => Promise<{ durationSec: number }>;
   /**
    * Plays from where it is (from the start again once at the end). Call it
    * from a click: browsers only start sound after one.
@@ -210,7 +215,7 @@ export function createWebPlayer({
       return playing;
     },
 
-    async load(timeline) {
+    async load(timeline, atSec = 0) {
       if (playing) await pause();
       const uris = [
         ...new Set([
@@ -256,8 +261,8 @@ export function createWebPlayer({
       dropped.forEach(release => release());
       if (reply.type !== 'loaded') throw new Error('Player: unexpected reply');
       durationSec = reply.durationSec;
-      position = 0;
-      await ask({ type: 'seek', sec: 0 });
+      position = Math.min(Math.max(0, atSec), durationSec);
+      await ask({ type: 'seek', sec: position });
       return { durationSec };
     },
 

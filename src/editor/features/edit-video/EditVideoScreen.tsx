@@ -222,6 +222,14 @@ const stillAt = (clip: { uri: string; inSec: number; outSec: number }) => ({
 const BIN_KEY = 'stellar.edit.binShown';
 /** Filter swatches: three to a row in the 344 inspector, sharp on Retina. */
 const SWATCH_WIDTH = 200;
+/** Swatch rows kept for clips looked at lately, so Filters reopens at once. */
+const SWATCH_ROWS_KEPT = 6;
+/** Per editor (its media engine): another editor's uris name other files. */
+const swatchRowsOf = new WeakMap<object, Map<string, Record<string, string>>>();
+
+/** Lets the page draw between swatches: each one is a few ms of pixel work. */
+const breather = (): Promise<void> =>
+  new Promise(resolve => setTimeout(resolve, 0));
 
 type ClipToolDraft = {
   kind: 'look' | 'effects' | 'transition';
@@ -445,7 +453,9 @@ export function EditVideoScreen(): ReactElement {
     host,
     timeline: playerTimeline,
     makePlayer: services.makePlayer,
-    autoplay: true,
+    // A phone opens on the first frame: playing while its pictures are
+    // still being made fights them for the few decoders it has.
+    autoplay: !phone,
   });
 
   // Saved to Recent edits once changes settle (not on opening).
@@ -522,14 +532,6 @@ export function EditVideoScreen(): ReactElement {
   );
   const totalSec = player.durationSec > 0 ? player.durationSec : editSec;
   const waveform = useWaveform(timeline?.music ?? null, editSec);
-  const musicOn = timeline !== null && !timeline.music.off;
-
-  // The timeline shows once its pictures and waveform are ready (first
-  // open only: later changes fill in where they are).
-  const [shown, setShown] = useState(false);
-  const picturesReady =
-    clipStills.done === clipStills.total && (!musicOn || waveform !== null);
-  if (ready && picturesReady && !shown) setShown(true);
 
   const nameOf = (uri: string): string => {
     const name = names.get(uri);
@@ -1216,8 +1218,7 @@ export function EditVideoScreen(): ReactElement {
   // it can (a call while the preview still loads waits for it).
   const [exportAsked, exportServed] = useExportAsked();
   // As exportable(), which can't run here: `opening` comes later.
-  const canExport =
-    ready && shown && missing.length === 0 && pending.length === 0;
+  const canExport = ready && missing.length === 0 && pending.length === 0;
   useEffect(() => {
     if (!exportAsked || !canExport) return;
     exportServed();
@@ -1329,26 +1330,54 @@ export function EditVideoScreen(): ReactElement {
     let live = true;
     const key = `${swatchUri}|${swatchSec}`;
     const { media } = services;
-    const put = (id: string, src: string): void => {
-      if (!live) return;
-      setSwatches(s =>
-        s.key === key
-          ? { key, stills: { ...s.stills, [id]: src } }
-          : { key, stills: { [id]: src } },
-      );
-    };
-    void media
-      .getThumbnail(swatchUri, swatchSec, SWATCH_WIDTH)
-      .then(src => put('', src))
-      .catch(() => undefined);
-    for (const f of FILTERS) {
-      void media
-        .getFilterThumbnail(swatchUri, swatchSec, f.id, SWATCH_WIDTH)
-        .then(src => put(f.id, src))
-        .catch(() => undefined);
+    let swatchRows = swatchRowsOf.get(media);
+    if (!swatchRows) {
+      swatchRows = new Map();
+      swatchRowsOf.set(media, swatchRows);
     }
+    const rows = swatchRows;
+    // Made one at a time (one decode, then each filter on its pixels) and
+    // shown at most once a frame: all at once froze a phone for a second.
+    const row: Record<string, string> = { ...rows.get(key) };
+    let frame = 0;
+    const show = (): void => {
+      frame = 0;
+      if (live) setSwatches({ key, stills: { ...row } });
+    };
+    const put = (id: string, src: string): void => {
+      row[id] = src;
+      if (live && frame === 0) frame = requestAnimationFrame(show);
+    };
+    show();
+    void (async () => {
+      const jobs: [string, () => Promise<string>][] = [
+        ['', () => media.getThumbnail(swatchUri, swatchSec, SWATCH_WIDTH)],
+        ...FILTERS.map((f): [string, () => Promise<string>] => [
+          f.id,
+          () =>
+            media.getFilterThumbnail(swatchUri, swatchSec, f.id, SWATCH_WIDTH),
+        ]),
+      ];
+      for (const [id, make] of jobs) {
+        if (!live) return;
+        if (row[id]) continue;
+        try {
+          put(id, await make());
+        } catch {
+          // No swatch for this one: the name stands alone.
+        }
+        await breather();
+      }
+      rows.delete(key);
+      rows.set(key, row);
+      if (rows.size > SWATCH_ROWS_KEPT) {
+        const oldest = rows.keys().next().value;
+        if (oldest !== undefined) rows.delete(oldest);
+      }
+    })();
     return () => {
       live = false;
+      if (frame) cancelAnimationFrame(frame);
     };
   }, [swatchUri, swatchSec, services]);
 
@@ -1394,17 +1423,14 @@ export function EditVideoScreen(): ReactElement {
   const lengthText = long
     ? formatDuration(editSec)
     : t.settings.lengthValue(target);
-  const opening = !ready || !shown;
+  // The timeline shows as soon as the edit is open: clip pictures and the
+  // waveform fill in as they're made.
+  const opening = !ready;
 
   const overlay = opening ? (
     <div className={styles.opening} role="status">
       <span className={styles.spinner} aria-hidden="true" />
-      <p>
-        {t.opening(open.title)} · {t.makingThumbnails}
-      </p>
-      <p className={styles.count}>
-        {t.countOf(clipStills.done, clipStills.total)}
-      </p>
+      <p>{t.opening(open.title)}</p>
     </div>
   ) : missing.length > 0 ? (
     <p className={styles.note}>{t.viewer.waiting}</p>

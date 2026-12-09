@@ -81,9 +81,7 @@ export const strings = {
       `about ${m} ${m === 1 ? 'minute' : 'minutes'} left`,
   },
   edit: {
-    opening: (title: string): string => `Opening ${title}`,
-    makingThumbnails: 'making thumbnails',
-    countOf: (n: number, total: number): string => `${n} of ${total}`,
+    opening: (title: string): string => `Opening ${title}…`,
     notFound: 'This edit isn’t here',
     notFoundBody: 'It may have been deleted. Your other edits are on Home.',
     openFailed: 'Couldn’t open this edit',

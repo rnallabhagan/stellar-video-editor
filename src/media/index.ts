@@ -160,8 +160,10 @@ export function createWebMediaEngine({
 
   return {
     probe: async uri => probeBlob(await resolveFile(uri)),
-    getThumbnail: async (uri, timeSec, maxWidth = THUMB_WIDTH) =>
-      thumbnailOf(await resolveFile(uri), timeSec, maxWidth),
+    // Through the swatches' cache: Filters' plain swatch and its filtered
+    // ones share one decode.
+    getThumbnail: (uri, timeSec, maxWidth = THUMB_WIDTH) =>
+      stillOf(uri, timeSec, maxWidth),
     errorCodeOf,
 
     analyzeClip: async (uri, options = {}) =>

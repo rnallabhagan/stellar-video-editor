@@ -311,6 +311,9 @@ export function VideoLane({
             tabIndex={i === focusable ? 0 : -1}
             className={styles.clip}
             data-selected={selected === i ? 'true' : undefined}
+            data-still={
+              view && view.still === undefined ? 'loading' : undefined
+            }
             data-lifted={
               lifted || (drag?.armed && drag.from === i) ? 'true' : undefined
             }

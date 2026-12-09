@@ -35,10 +35,6 @@
   font-size: 14px;
 }
 
-.count {
-  font: 500 13px var(--font-mono);
-}
-
 .spinner {
   width: 20px;
   height: 20px;

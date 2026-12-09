@@ -766,6 +766,34 @@
   }
 }
 
+/* A clip whose picture is still being made: a soft sweep, until it arrives. */
+.clip[data-still='loading'] {
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--color-on-media) 10%, transparent) 50%,
+    transparent 70%
+  );
+  background-repeat: no-repeat;
+  background-size: 200% 100%;
+  animation: arrive 0.24s ease-out, sweep 1.4s linear infinite;
+}
+
+@keyframes sweep {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clip[data-still='loading'] {
+    animation: none;
+  }
+}
+
 /* An effect on a clip: a rose bar along the bottom of its block. */
 .effectBar {
   position: absolute;

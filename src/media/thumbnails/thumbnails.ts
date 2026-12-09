@@ -1,5 +1,8 @@
 import { ALL_FORMATS, CanvasSink, Input } from 'mediabunny';
-import { applyRecipe, filterById } from 'stellar-core/catalog/looks/filters';
+import {
+  applyRecipeToPixels,
+  filterById,
+} from 'stellar-core/catalog/looks/filters';
 import { MediaError } from '../errors';
 import { asMediaError, type MediaBlob } from '../probe/probe';
 import { sourceOf } from '../remote/remoteMedia';
@@ -64,6 +67,22 @@ async function toDataUrl(
   });
 }
 
+/** The last still's pixels: a swatch row runs every filter on one still. */
+let base: { still: string; image: ImageData } | null = null;
+
+async function pixelsOf(still: string): Promise<ImageData> {
+  if (base?.still === still) return base.image;
+  const bitmap = await createImageBitmap(await (await fetch(still)).blob());
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new MediaError('E_RENDER', 'No 2D canvas.');
+  ctx.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  base = { still, image };
+  return image;
+}
+
 /**
  * A still with a filter applied (filter swatches, ↔ getFilterThumbnail):
  * the recipe on every pixel of [still] (a data URL from `thumbnailOf`), at
@@ -75,23 +94,16 @@ export async function filterStillOf(
 ): Promise<string> {
   const filter = filterById(filterId);
   if (!filter) return still;
-  const bitmap = await createImageBitmap(await (await fetch(still)).blob());
-  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  const from = await pixelsOf(still);
+  const image = new ImageData(
+    new Uint8ClampedArray(from.data),
+    from.width,
+    from.height,
+  );
+  applyRecipeToPixels(image.data, filter.recipe);
+  const canvas = new OffscreenCanvas(image.width, image.height);
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new MediaError('E_RENDER', 'No 2D canvas.');
-  ctx.drawImage(bitmap, 0, 0);
-  bitmap.close();
-  const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const px = image.data;
-  for (let i = 0; i < px.length; i += 4) {
-    const [r, g, b] = applyRecipe(
-      [px[i] / 255, px[i + 1] / 255, px[i + 2] / 255],
-      filter.recipe,
-    );
-    px[i] = r * 255;
-    px[i + 1] = g * 255;
-    px[i + 2] = b * 255;
-  }
   ctx.putImageData(image, 0, 0);
   return toDataUrl(canvas);
 }

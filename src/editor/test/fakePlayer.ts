@@ -27,12 +27,12 @@ export function fakePlayerFactory(): FakePlayers {
       get playing() {
         return playing;
       },
-      async load(timeline) {
+      async load(timeline, atSec = 0) {
         calls.push('load');
         loaded.push(timeline);
         playing = false;
-        position = 0;
         duration = editLengthSec(timeline.clips);
+        position = Math.min(Math.max(0, atSec), duration);
         return { durationSec: duration };
       },
       async play() {

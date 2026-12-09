@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type RefObject,
@@ -37,7 +38,11 @@ type Options = {
   timeline: Timeline | null;
   /** Makes the player on a canvas (the composition root's). */
   makePlayer: (canvas: HTMLCanvasElement) => WebPlayer;
-  /** Start playing once the first edit is shown (if the page may make sound). */
+  /**
+   * Start playing once the first edit is shown (if the page may make sound).
+   * Read when that first load ends, so a late change (the phone layout is
+   * measured after the first paint) neither reloads the edit nor is missed.
+   */
   autoplay: boolean;
 };
 
@@ -62,6 +67,10 @@ export function useEditPlayer({
   const queue = useRef<Promise<void>>(Promise.resolve());
   const loads = useRef(0);
   const shownOnce = useRef(false);
+  const autoplayRef = useRef(autoplay);
+  useLayoutEffect(() => {
+    autoplayRef.current = autoplay;
+  });
   const seekTarget = useRef<number | null>(null);
   const seeking = useRef(false);
   /** Playing as asked for (a play may still be waiting in the queue). */
@@ -145,18 +154,18 @@ export function useEditPlayer({
       if (mine !== loads.current) return; // a newer edit is on its way
       const wasPlaying = player.playing;
       const at = player.position();
-      const { durationSec: length } = await player.load(timeline);
+      // A reload shows the new edit where the playhead was, straight away
+      // (seeking to it afterwards drew the first clip in between).
+      const { durationSec: length } = await player.load(timeline, at);
       setDurationSec(length);
       const to = Math.min(at, length);
-      // A reload draws the new edit's frame (at 0 too: a fit change there showed the old one).
-      if (to > 0 || shownOnce.current) await player.seek(to);
       positionRef.current = to;
       setPosition(to);
       setErrorCode(null);
       setStatus('ready');
       const first = !shownOnce.current;
       shownOnce.current = true;
-      if (wasPlaying || (first && autoplay && mayMakeSound())) {
+      if (wasPlaying || (first && autoplayRef.current && mayMakeSound())) {
         wantsPlay.current = true;
         await player.play();
       } else {
@@ -164,7 +173,7 @@ export function useEditPlayer({
       }
       setPlaying(player.playing);
     });
-  }, [timeline, run, autoplay]);
+  }, [timeline, run]);
 
   const play = useCallback((): void => {
     wantsPlay.current = true;

@@ -198,6 +198,45 @@ export function applyRecipe(
 }
 
 /**
+ * [applyRecipe] on every pixel of RGBA bytes, in place: the same sums,
+ * without a throwaway array per pixel (filter swatches on a phone).
+ * Alpha is left alone.
+ */
+export function applyRecipeToPixels(
+  px: Uint8ClampedArray,
+  recipe: Recipe,
+): void {
+  const gain = 2 ** (recipe.exposure ?? 0);
+  const w = recipe.warmth ?? 0;
+  const rGain = gain * (1 + 0.1 * w);
+  const gGain = gain * (1 + 0.06 * (recipe.tint ?? 0));
+  const bGain = gain * (1 - 0.1 * w);
+  const c = 1 + (recipe.contrast ?? 0);
+  const s = recipe.mono ? 0 : 1 + (recipe.saturation ?? 0);
+  const sh = recipe.shadowTint ?? [0, 0, 0];
+  const hi = recipe.highlightTint ?? [0, 0, 0];
+  const fade = recipe.fade ?? 0;
+  for (let i = 0; i < px.length; i += 4) {
+    let r = clamp01(((px[i] / 255) * rGain - 0.5) * c + 0.5);
+    let g = clamp01(((px[i + 1] / 255) * gGain - 0.5) * c + 0.5);
+    let b = clamp01(((px[i + 2] / 255) * bGain - 0.5) * c + 0.5);
+    const l = luma(r, g, b);
+    r = clamp01(l + (r - l) * s);
+    g = clamp01(l + (g - l) * s);
+    b = clamp01(l + (b - l) * s);
+    const l2 = luma(r, g, b);
+    const shW = (1 - l2) ** 2;
+    const hiW = l2 ** 2;
+    r = clamp01(r + sh[0] * shW + hi[0] * hiW);
+    g = clamp01(g + sh[1] * shW + hi[1] * hiW);
+    b = clamp01(b + sh[2] * shW + hi[2] * hiW);
+    px[i] = clamp01(fade + r * (1 - fade)) * 255;
+    px[i + 1] = clamp01(fade + g * (1 - fade)) * 255;
+    px[i + 2] = clamp01(fade + b * (1 - fade)) * 255;
+  }
+}
+
+/**
  * A 3D LUT in `.cube` text: red changes fastest, then green, then blue
  * (the .cube convention). [size] points per axis.
  */

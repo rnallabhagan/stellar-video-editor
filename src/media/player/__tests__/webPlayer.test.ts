@@ -125,6 +125,28 @@ describe('createWebPlayer', () => {
     expect(sent[3].message).toMatchObject({ type: 'seek', sec: 1.25 });
   });
 
+  it('a reload shows the edit where the playhead was, never its start in between', async () => {
+    const { worker, sent } = fakeWorker(ok);
+    const player = createWebPlayer({
+      canvas,
+      resolveFile: async () => new Blob(['1']),
+      makeWorker: () => worker,
+      makeAudio: () => fakeAudio().audio,
+    });
+    await player.load(timeline);
+    sent.length = 0;
+    await player.load(timeline, 2);
+    const seeks = sent
+      .map(s => s.message)
+      .filter(m => m.type === 'seek')
+      .map(m => (m.type === 'seek' ? m.sec : null));
+    expect(seeks).toEqual([2]);
+    expect(player.position()).toBe(2);
+    // Past the end of a shorter edit: its last moment.
+    await player.load(timeline, 99);
+    expect(player.position()).toBe(3);
+  });
+
   it('a worker error rejects with its code', async () => {
     const { worker } = fakeWorker(r =>
       r.type === 'load'

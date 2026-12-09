@@ -2,6 +2,7 @@ import {
   cubeText,
   FILTERS,
   applyRecipe,
+  applyRecipeToPixels,
   filterById,
 } from '../../catalog/looks/filters';
 import type { TimelineClip } from '../../types/timeline';
@@ -76,6 +77,29 @@ describe('looks', () => {
 });
 
 describe('filters', () => {
+  it('applyRecipeToPixels gives the bytes applyRecipe does, for every filter', () => {
+    const levels = [0, 17, 64, 128, 190, 255];
+    const colours = levels.flatMap(r =>
+      levels.flatMap(g => levels.map(b => [r, g, b, 200])),
+    );
+    for (const filter of FILTERS) {
+      const px = new Uint8ClampedArray(colours.flat());
+      applyRecipeToPixels(px, filter.recipe);
+      const expected = new Uint8ClampedArray(
+        colours.flatMap(([r, g, b, a]) => [
+          ...applyRecipe([r / 255, g / 255, b / 255], filter.recipe).map(
+            x => x * 255,
+          ),
+          a,
+        ]),
+      );
+      expect([filter.id, Array.from(px)]).toEqual([
+        filter.id,
+        Array.from(expected),
+      ]);
+    }
+  });
+
   it('has 10–15 filters with unique ids and categories', () => {
     expect(FILTERS.length).toBeGreaterThanOrEqual(10);
     expect(FILTERS.length).toBeLessThanOrEqual(15);

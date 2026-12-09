@@ -28,6 +28,10 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ### Fixed
 
+- Changing the edit (a filter, an effect, a trim) no longer flashes the first clip in the preview before showing the new frame. The player reloads straight at the playhead: `WebPlayer.load(timeline, atSec)`.
+- Filters opens without freezing a phone. Its swatches share one decoded frame, run each filter without a throwaway array per pixel, are made one after another and drawn at most once a frame, and are kept for the last few clips, so reopening Filters is instant.
+- Opening an edit no longer waits for every clip's picture. The timeline shows as soon as the edit is open; clips without their picture yet show a soft sweep, and pictures fill in as they're made. With many clips on a phone, the timeline used to stay empty behind "making thumbnails 5 of 12".
+- On a phone, the edit opens paused on its first frame, so playback doesn't compete with the pictures being made. A desktop still starts playing.
 - Bundled music loads in app web views (Capacitor on iOS, `capacitor://`), which serve the app's own files with status 0 and no headers. The edit no longer says it "can't play in this browser" there. Status 0 is accepted only for non-http(s) URLs.
 - `export()` called while the edit's preview was still loading was ignored. Export now opens as soon as it can.
 - Closing the editor while its sound was playing left an unhandled "Input has been disposed" error on the page.

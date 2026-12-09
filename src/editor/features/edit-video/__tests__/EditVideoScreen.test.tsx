@@ -3,6 +3,7 @@ import {
   createEvent,
   fireEvent,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
@@ -92,6 +93,110 @@ describe('Edit video', () => {
     // The player follows the changed edit (a moment later).
     await act(() => new Promise(r => setTimeout(r, 300)));
     expect(player.calls.filter(c => c === 'load').length).toBeGreaterThan(1);
+  });
+
+  it('opens straight onto its timeline: clips first, their pictures as they come', async () => {
+    const base = servicesOn(new IDBFactory(), fakePlayerFactory().make);
+    const id = await madeEdit(base);
+    // Pictures wait until let go, as a slow phone's do.
+    let letGo = false;
+    const held: (() => void)[] = [];
+    const getThumbnail = vi.fn(
+      (uri: string, sec: number) =>
+        new Promise<string>(resolve => {
+          const answer = () =>
+            resolve(`data:image/jpeg;base64,${btoa(`${uri}@${sec}`)}`);
+          if (letGo) answer();
+          else held.push(answer);
+        }),
+    );
+    renderApp(
+      { name: 'edit', id },
+      { ...base, media: { ...base.media, getThumbnail } },
+    );
+
+    // The clips are on the timeline before any picture: each one waits.
+    const list = await screen.findByRole(
+      'listbox',
+      { name: /clips in the edit/i },
+      SLOW,
+    );
+    const clips = within(list).getAllByRole('option');
+    expect(clips.length).toBeGreaterThan(0);
+    for (const clip of clips)
+      expect(clip).toHaveAttribute('data-still', 'loading');
+    expect(screen.queryByText(/^Opening /)).not.toBeInTheDocument();
+    expect(getThumbnail).toHaveBeenCalled();
+
+    // The pictures fill in where the clips already are.
+    await act(async () => {
+      letGo = true;
+      held.splice(0).forEach(answer => answer());
+      await new Promise(r => setTimeout(r, 50));
+    });
+    await waitFor(() => {
+      for (const clip of within(list).getAllByRole('option'))
+        expect(clip).not.toHaveAttribute('data-still');
+    });
+  });
+
+  it('on a phone the edit opens paused on its first frame', async () => {
+    const player = fakePlayerFactory();
+    const services = servicesOn(new IDBFactory(), player.make);
+    const id = await madeEdit(services);
+    renderApp({ name: 'edit', id }, services, { phone: true });
+
+    expect(
+      await screen.findByRole('button', { name: 'Play' }, SLOW),
+    ).toBeInTheDocument();
+    await act(() => new Promise(r => setTimeout(r, 100)));
+    expect(player.calls).toContain('load');
+    expect(player.calls).not.toContain('play');
+  });
+
+  it('Filters: swatches from one frame, each made once, kept when it reopens', async () => {
+    const base = servicesOn(new IDBFactory(), fakePlayerFactory().make);
+    const id = await madeEdit(base);
+    const getThumbnail = vi.fn(base.media.getThumbnail);
+    const getFilterThumbnail = vi.fn(
+      async (uri: string, sec: number, filterId: string) =>
+        `data:image/jpeg;base64,${btoa(`${uri}@${sec}:${filterId}`)}`,
+    );
+    renderApp(
+      { name: 'edit', id },
+      { ...base, media: { ...base.media, getThumbnail, getFilterThumbnail } },
+    );
+    const list = await screen.findByRole(
+      'listbox',
+      { name: /clips in the edit/i },
+      SLOW,
+    );
+    const first = within(list).getAllByRole('option')[0];
+    fireEvent.pointerDown(first, { button: 0, pointerId: 1 });
+    fireEvent.pointerUp(first, { button: 0, pointerId: 1 });
+    const tabs = screen.getByRole('tablist', { name: 'Clip tools' });
+    fireEvent.click(within(tabs).getByRole('tab', { name: 'Filters' }));
+
+    const row = await screen.findByRole('radiogroup', { name: 'Filters' });
+    await waitFor(() => {
+      for (const swatch of within(row).getAllByRole('radio'))
+        expect(swatch.querySelector('img')).not.toBeNull();
+    });
+    const made = getFilterThumbnail.mock.calls.map(c => c[2]);
+    expect(new Set(made).size).toBe(made.length); // each filter once
+    const plain = () =>
+      getThumbnail.mock.calls.filter(([, , width]) => width === 200).length;
+    expect(plain()).toBe(1);
+
+    // Back to Clip and to Filters again: the swatches are kept.
+    fireEvent.click(within(tabs).getByRole('tab', { name: 'Clip' }));
+    fireEvent.click(within(tabs).getByRole('tab', { name: 'Filters' }));
+    const again = await screen.findByRole('radiogroup', { name: 'Filters' });
+    for (const swatch of within(again).getAllByRole('radio'))
+      expect(swatch.querySelector('img')).not.toBeNull();
+    await act(() => new Promise(r => setTimeout(r, 50)));
+    expect(getFilterThumbnail.mock.calls.length).toBe(made.length);
+    expect(plain()).toBe(1);
   });
 
   it('a picked clip: its tools, split, move, duplicate, delete, Undo', async () => {

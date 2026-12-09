@@ -6,6 +6,7 @@ import type { Project } from 'stellar-core/types/project';
 import { createServices, type Services } from '../app/services';
 import { ServicesContext } from '../app/servicesContext';
 import { EditorScreens } from '../app/EditorScreens';
+import { PhoneFrame } from '../app/frame';
 import {
   ViewProvider,
   createViewStore,
@@ -55,19 +56,25 @@ export function makeProject(
   };
 }
 
-/** The editor's screens at [view] with [services]; returns the view store and the close events too. */
+/**
+ * The editor's screens at [view] with [services]; returns the view store and
+ * the close events too. `phone` lays them out as on a phone.
+ */
 export function renderApp(
   view: EditorView,
   services: Services = testServices(),
+  { phone = false }: { phone?: boolean } = {},
 ): RenderResult & { views: ViewStoreApi; closes: CloseEvent[] } {
   const views = createViewStore(view);
   const closes: CloseEvent[] = [];
   const result = render(
     <ServicesContext.Provider value={services}>
       <ThemeProvider>
-        <ViewProvider store={views} onClose={event => closes.push(event)}>
-          <EditorScreens />
-        </ViewProvider>
+        <PhoneFrame phone={phone}>
+          <ViewProvider store={views} onClose={event => closes.push(event)}>
+            <EditorScreens />
+          </ViewProvider>
+        </PhoneFrame>
       </ThemeProvider>
     </ServicesContext.Provider>,
   );
