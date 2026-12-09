@@ -1,25 +1,15 @@
 import { clipStates, clipTitle } from '../makingRows';
 
 describe('Clips while the edit is made', () => {
-  it('done, skipped, being read and waiting, in pick order', () => {
+  it('done, skipped, being read (two at once) and waiting, in pick order', () => {
     const states = clipStates({
-      uris: ['media:beach', 'media:x', 'media:cake', 'media:y'],
+      uris: ['media:beach', 'media:x', 'media:cake', 'media:dog', 'media:y'],
       // Only "read" holds signals; the fixture's shape doesn't matter here.
       read: { 0: {} as never },
-      doneCount: 2,
-      status: 'reading',
+      skippedAt: { 1: true },
+      reading: { 2: 0.4, 3: 0 },
     });
-    expect(states).toEqual(['done', 'skipped', 'now', 'pending']);
-  });
-
-  it('nothing is "being read" once reading has finished', () => {
-    const states = clipStates({
-      uris: ['a', 'b'],
-      read: {},
-      doneCount: 1,
-      status: 'finishing',
-    });
-    expect(states).toEqual(['skipped', 'pending']);
+    expect(states).toEqual(['done', 'skipped', 'now', 'now', 'pending']);
   });
 
   it('titles drop the file extension', () => {

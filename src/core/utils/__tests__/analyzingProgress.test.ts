@@ -8,13 +8,13 @@ import {
 describe('overallProgress', () => {
   it('weights clips by length', () => {
     // 10 s done, 90 s clip half done → (10 + 45) / 100
-    expect(overallProgress([10, 90], 1, 0.5)).toBeCloseTo(0.55);
+    expect(overallProgress([10, 90], [1, 0.5])).toBeCloseTo(0.55);
   });
   it('is 1 when all clips are done', () => {
-    expect(overallProgress([10, 20], 2, 0)).toBe(1);
+    expect(overallProgress([10, 20], [1, 1])).toBe(1);
   });
   it('treats unknown lengths as 1 s', () => {
-    expect(overallProgress([0, 0], 1, 0)).toBeCloseTo(0.5);
+    expect(overallProgress([0, 0], [1, 0])).toBeCloseTo(0.5);
   });
 });
 

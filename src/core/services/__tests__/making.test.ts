@@ -225,31 +225,35 @@ describe('createVideoMaker', () => {
     expect(repo.rows.size).toBe(0);
   });
 
-  it('progress is weighted by length and follows the clip being read', async () => {
+  it('reads two at once; progress is weighted by length, per clip', async () => {
     const { maker, pending, progress } = setup(
-      [clip('v:1', 10), clip('v:2', 30)],
+      [clip('v:1', 10), clip('v:2', 30), clip('v:3', 20)],
       { hold: true },
     );
-    const done = maker.getState().start(['v:1', 'v:2']);
+    const done = maker.getState().start(['v:1', 'v:2', 'v:3']);
     await settle();
-    expect(maker.getState().durations).toEqual([10, 30]);
+    expect(maker.getState().durations).toEqual([10, 30, 20]);
+    // Two read at once (ANALYSE_AT_ONCE); the third waits.
+    expect(pending.map(p => p.uri)).toEqual(['v:1', 'v:2']);
+    expect(maker.getState().reading).toEqual({ 0: 0, 1: 0 });
     progress({ uri: 'v:1', progress: 0.5, stage: 'frames' });
-    progress({ uri: 'v:2', progress: 0.9, stage: 'frames' }); // not being read
-    expect(maker.getState().current).toBe(0.5);
-    expect(makingProgress(maker.getState())).toBeCloseTo(5 / 40, 10);
+    progress({ uri: 'v:2', progress: 0.5, stage: 'frames' });
+    progress({ uri: 'v:3', progress: 0.9, stage: 'frames' }); // not being read
+    expect(maker.getState().reading).toEqual({ 0: 0.5, 1: 0.5 });
+    expect(makingProgress(maker.getState())).toBeCloseTo(20 / 60, 10);
+
+    // v:2 (the bigger one) finishes first; v:3 starts in its place.
+    pending[1].finish();
+    await settle();
+    expect(maker.getState().doneCount).toBe(1);
+    expect(maker.getState().reading).toEqual({ 0: 0.5, 2: 0 });
+    expect(makingProgress(maker.getState())).toBeCloseTo(35 / 60, 10);
 
     pending[0].finish();
-    await settle();
-    // v:1 done (10 of 40 s); v:2 starts from 0.
-    expect(maker.getState().doneCount).toBe(1);
-    expect(maker.getState().current).toBe(0);
-    expect(makingProgress(maker.getState())).toBeCloseTo(10 / 40, 10);
-    progress({ uri: 'v:2', progress: 0.5, stage: 'audio' });
-    expect(makingProgress(maker.getState())).toBeCloseTo(25 / 40, 10);
-
-    pending[1].finish();
+    pending[2].finish();
     await done;
     expect(maker.getState().status).toBe('made');
+    expect(maker.getState().reading).toEqual({});
   });
 
   it('re-cuts the edit after each clip, so picks show as they come', async () => {
@@ -278,10 +282,11 @@ describe('createVideoMaker', () => {
     maker.getState().cancel();
     expect(media.cancelAnalysis).toHaveBeenCalled();
     expect(maker.getState().status).toBe('cancelled');
-    pending[0].fail('E_CANCELLED'); // how the engine answers a cancel
+    // How the engine answers a cancel: every analysis running (two at once).
+    pending.forEach(p => p.fail('E_CANCELLED'));
     await done;
     expect(maker.getState().status).toBe('cancelled');
-    expect(analysed).toEqual(['v:1']);
+    expect(analysed).toEqual(['v:1', 'v:2']);
     expect(repo.rows.size).toBe(0);
   });
 

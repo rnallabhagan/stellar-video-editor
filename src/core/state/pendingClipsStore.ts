@@ -45,7 +45,7 @@ export type PendingClipsState = {
   setProgress: (id: string, progress: number) => void;
   /** Download progress: the tile's own while loading, else [downloaded]. */
   setDownload: (id: string, fraction: number) => void;
-  /** Downloaded as [uri]: its analysis starts (0 %). */
+  /** Downloaded as [uri]: waits for its analysis (progress null). */
   analysing: (id: string, uri: string) => void;
   fail: (id: string) => void;
   /** Reading again (Retry): downloading again with [stage] 'loading'. */
@@ -119,7 +119,8 @@ export function createPendingClipsStore(): PendingClipsStoreApi {
         pending: patch(get().pending, id, {
           uri,
           stage: 'analysing',
-          progress: 0,
+          // "Waiting" until its analysis starts (a few run at once).
+          progress: null,
         }),
       }),
     fail: id =>

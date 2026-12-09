@@ -5,6 +5,7 @@ import {
   type PendingClip,
 } from 'stellar-core/state/pendingClipsStore';
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -100,6 +101,7 @@ export function Timeline({
   onCut = () => undefined,
   hidden = false,
   head,
+  zoomLocked = false,
 }: {
   timeline: EditTimeline;
   totalSec: number;
@@ -165,6 +167,8 @@ export function Timeline({
   hidden?: boolean;
   /** Shown in place of the tool row's tools (a phone's picked clip). */
   head?: ReactNode;
+  /** No zooming (pinch, keys, buttons, Fit) while videos load or are analysed. */
+  zoomLocked?: boolean;
 }): ReactElement {
   const [px, setPx] = useState<number>(ZOOM.start);
   const scroller = useRef<HTMLDivElement>(null);
@@ -209,7 +213,7 @@ export function Timeline({
   /** Fit: the whole edit in view. */
   const fit = (): void => {
     const view = scroller.current;
-    if (!view) return;
+    if (!view || zoomLockedRef.current) return;
     setPx(fitZoom(totalSec, view.clientWidth));
     view.scrollLeft = 0;
   };
@@ -229,6 +233,7 @@ export function Timeline({
 
   /** Zooms to [next], keeping the moment at [viewX] where it is. */
   const zoomTo = (next: number, viewX?: number): void => {
+    if (zoomLockedRef.current) return;
     const view = scroller.current;
     const zoom = clampZoom(next);
     if (!view) {
@@ -236,7 +241,9 @@ export function Timeline({
       return;
     }
     const at = viewX ?? view.clientWidth / 2;
-    const sec = secAt(view.scrollLeft + at, px, totalSec);
+    // The zoom now, not the last render's: a pinch moves many times a frame.
+    const sec = secAt(view.scrollLeft + at, pxRef.current, totalSec);
+    pxRef.current = zoom;
     setPx(zoom);
     requestAnimationFrame(() => {
       view.scrollLeft = scrollKeeping(sec, at, zoom);
@@ -256,6 +263,22 @@ export function Timeline({
   useEffect(() => {
     pxRef.current = px;
   }, [px]);
+  const zoomLockedRef = useRef(zoomLocked);
+  useEffect(() => {
+    zoomLockedRef.current = zoomLocked;
+  }, [zoomLocked]);
+  /**
+   * Stops the lanes scrolling while two fingers pinch or a lifted clip is
+   * dragged. Not by cancelling touch moves: a listener that may cancel
+   * them makes every swipe wait for the page, which stuttered while videos
+   * were loading and being analysed.
+   */
+  const lockScroll = useCallback((locked: boolean): void => {
+    const view = scroller.current;
+    if (!view) return;
+    if (locked) view.dataset.locked = '';
+    else delete view.dataset.locked;
+  }, []);
   useEffect(() => {
     const view = scroller.current;
     if (!view) return;
@@ -277,23 +300,26 @@ export function Timeline({
         touches[0].clientY - touches[1].clientY,
       );
     const onTouchStart = (event: TouchEvent): void => {
-      if (event.touches.length !== 2) return;
+      if (event.touches.length !== 2 || zoomLockedRef.current) return;
       pinch = { gap: Math.max(1, gapOf(event.touches)), px: pxRef.current };
+      lockScroll(true);
     };
     const onTouchMove = (event: TouchEvent): void => {
       if (!pinch || event.touches.length !== 2) return;
-      event.preventDefault();
       const rect = view.getBoundingClientRect();
       const midX =
         (event.touches[0].clientX + event.touches[1].clientX) / 2 - rect.left;
       zoomRef.current((pinch.px * gapOf(event.touches)) / pinch.gap, midX);
     };
     const onTouchEnd = (event: TouchEvent): void => {
-      if (event.touches.length < 2) pinch = null;
+      if (event.touches.length >= 2 || !pinch) return;
+      pinch = null;
+      lockScroll(false);
     };
     view.addEventListener('wheel', onWheel, { passive: false });
+    // Passive: a swipe scrolls on its own, never waiting for the page.
     view.addEventListener('touchstart', onTouchStart, { passive: true });
-    view.addEventListener('touchmove', onTouchMove, { passive: false });
+    view.addEventListener('touchmove', onTouchMove, { passive: true });
     view.addEventListener('touchend', onTouchEnd);
     view.addEventListener('touchcancel', onTouchEnd);
     return () => {
@@ -304,7 +330,7 @@ export function Timeline({
       view.removeEventListener('touchcancel', onTouchEnd);
     };
     // The lanes (and their scroller) come back after Trim or Speed.
-  }, [lanesShown]);
+  }, [lanesShown, lockScroll]);
 
   const secFromPointer = (event: PointerEvent<HTMLElement>): number => {
     const view = scroller.current;
@@ -456,7 +482,7 @@ export function Timeline({
               className={styles.round}
               aria-label={t.zoomOut}
               title={t.zoomOut}
-              disabled={px <= ZOOM.min}
+              disabled={zoomLocked || px <= ZOOM.min}
               onClick={() => zoomTo(px / 1.25)}
             >
               <Icon name="minus" />
@@ -468,6 +494,7 @@ export function Timeline({
               min={ZOOM.min}
               max={ZOOM.max}
               step={1}
+              disabled={zoomLocked}
               value={Math.round(px)}
               onChange={e => zoomTo(Number(e.currentTarget.value))}
             />
@@ -476,7 +503,7 @@ export function Timeline({
               className={styles.round}
               aria-label={t.zoomIn}
               title={t.zoomIn}
-              disabled={px >= ZOOM.max}
+              disabled={zoomLocked || px >= ZOOM.max}
               onClick={() => zoomTo(px * 1.25)}
             >
               <Icon name="plus" />
@@ -485,6 +512,7 @@ export function Timeline({
               type="button"
               className={styles.fit}
               aria-label={t.fitLabel}
+              disabled={zoomLocked}
               onClick={fit}
             >
               {t.fit}
@@ -599,6 +627,7 @@ export function Timeline({
                     nameOf={nameOf}
                     onRetry={onRetryPending}
                     onRemovePending={onRemovePending}
+                    onLift={lockScroll}
                   />
                 )}
               </div>

@@ -77,6 +77,8 @@ export const strings = {
       stage: { loading: 'Loading', analysing: 'Analysing' },
       percent: (progress: number): string => `${Math.round(progress * 100)}%`,
       ready: 'Ready',
+      /** In line for analysis (a few videos are analysed at once). */
+      queued: 'Waiting',
       waiting: (n: number): string =>
         `Waiting for ${n} ${n === 1 ? 'video' : 'videos'}…`,
       pendingFailed: (name: string): string => `Couldn’t read ${name}`,

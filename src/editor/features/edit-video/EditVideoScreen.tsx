@@ -451,7 +451,11 @@ export function EditVideoScreen(): ReactElement {
           ...(name === undefined ? {} : { name }),
           thumbnail: hostThumb(uri),
           progress:
-            state === 'done' ? 1 : state === 'now' ? making.current : null,
+            state === 'done'
+              ? 1
+              : state === 'now'
+              ? making.reading[i] ?? 0
+              : null,
           status: 'reading',
           stage: 'analysing',
           // Still coming in while it's analysed: the fainter bar.
@@ -2453,6 +2457,8 @@ export function EditVideoScreen(): ReactElement {
             }
           }}
           pending={blocks}
+          // The edit's length still changes: zoom waits for every video.
+          zoomLocked={makingView || notInEdit > 0}
           nameOf={nameOf}
           onRetryPending={pid => {
             if (pid.startsWith(INCOMING)) {

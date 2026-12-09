@@ -794,10 +794,17 @@ describe('Edit video', () => {
         SLOW,
       ),
     ).toBeInTheDocument();
+    // Both showed together; hike's part replaced its placeholder (the two
+    // are analysed at once, so broken may fail first).
+    await waitFor(
+      () =>
+        expect(
+          screen.queryByRole('group', { name: 'Adding hike.mp4' }),
+        ).toBeNull(),
+      SLOW,
+    );
     stop();
-    // Both showed together; hike's part replaced its placeholder.
     expect(Math.max(...shown)).toBe(2);
-    expect(screen.queryByRole('group', { name: 'Adding hike.mp4' })).toBeNull();
     // hike's highlights, not one part of it.
     expect(count()).toBeGreaterThan(before + 1);
     expect(screen.getByRole('button', { name: /^Export/ })).toBeDisabled();

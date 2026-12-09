@@ -56,8 +56,9 @@ export function createHostMediaLibrary(
     if (given instanceof File && picked.name === undefined) return given;
     const name =
       picked.name ?? (given instanceof File ? given.name : fallbackName);
-    const lastModified =
-      given instanceof File ? given.lastModified : Date.now();
+    // A bare Blob has no date. A fixed 0, not the time now: the analysis
+    // cache key holds the date, so "now" made every open analyse again.
+    const lastModified = given instanceof File ? given.lastModified : 0;
     // Wrapping a Blob in a File references its bytes; nothing is copied.
     return new File([given], name, { type: given.type, lastModified });
   };

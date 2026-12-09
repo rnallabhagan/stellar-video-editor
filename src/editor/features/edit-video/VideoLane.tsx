@@ -83,6 +83,7 @@ export function VideoLane({
   nameOf = () => '',
   onRetry = () => undefined,
   onRemovePending = () => undefined,
+  onLift,
 }: {
   clips: readonly TimelineClip[];
   views: readonly ClipBlockView[];
@@ -106,6 +107,8 @@ export function VideoLane({
   nameOf?: (uri: string) => string;
   onRetry?: (id: string) => void;
   onRemovePending?: (id: string) => void;
+  /** A clip is lifted by a long press (true) or put down: stop scrolling. */
+  onLift?: (lifted: boolean) => void;
 }): ReactElement {
   /** Where a video dragged from the bin would land (a gap), while over the lane. */
   const [binSlot, setBinSlot] = useState<number | null>(null);
@@ -124,28 +127,21 @@ export function VideoLane({
     clientX - (lane.current?.getBoundingClientRect().left ?? 0);
 
   // A finger's long press: the timer that arms it, and (once armed) the
-  // page must not scroll under the lifted clip.
+  // timeline must not scroll under the lifted clip (onLift locks it).
   const press = useRef<ReturnType<typeof setTimeout> | null>(null);
   const armed = useRef(false);
   const stopPress = (): void => {
     if (press.current) clearTimeout(press.current);
     press.current = null;
   };
+  const lifted = drag?.armed === true;
   useEffect(() => {
-    armed.current = drag?.armed === true;
-  }, [drag]);
-  useEffect(() => {
-    const el = lane.current;
-    if (!el) return;
-    const hold = (event: TouchEvent): void => {
-      if (armed.current) event.preventDefault();
-    };
-    el.addEventListener('touchmove', hold, { passive: false });
-    return () => {
-      el.removeEventListener('touchmove', hold);
-      stopPress();
-    };
-  }, []);
+    armed.current = lifted;
+    if (!lifted) return;
+    onLift?.(true);
+    return () => onLift?.(false);
+  }, [lifted, onLift]);
+  useEffect(() => stopPress, []);
 
   const onDown = (event: PointerEvent<HTMLDivElement>, i: number): void => {
     if (event.button !== 0) return;
@@ -450,8 +446,10 @@ export function VideoLane({
                           {sa.percent(p.progress)}{' '}
                         </span>
                       ) : null}
-                      {sa.stage[p.stage ?? 'analysing']}
-                      {p.progress === null ? '…' : ''}
+                      {p.progress === null && p.stage !== 'loading'
+                        ? sa.queued
+                        : sa.stage[p.stage ?? 'analysing']}
+                      {p.progress === null && p.stage === 'loading' ? '…' : ''}
                     </>
                   )}
                 </span>

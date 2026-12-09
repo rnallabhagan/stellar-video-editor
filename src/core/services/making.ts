@@ -11,7 +11,7 @@ import type { ProjectService } from './projects';
 
 export type MakingStatus =
   | 'idle'
-  /** Reading the clips one by one (cached ones are instant). */
+  /** Reading the clips, a few at once (cached ones are instant). */
   | 'reading'
   /** All read: cutting the edit and saving it. */
   | 'finishing'
@@ -30,12 +30,14 @@ export type MakingState = {
   durations: number[];
   /** Clips finished: read, or skipped as unreadable. */
   doneCount: number;
-  /** 0–1 of the clip being read. */
-  current: number;
+  /** 0–1 of each clip being read now, by its index in `uris`. */
+  reading: Record<number, number>;
   /** Signals of each clip read so far, by its index in `uris`. */
   read: Record<number, ClipSignals>;
   /** Clips that couldn't be read (left out of the edit). */
   skipped: number;
+  /** Which ones, by index in `uris`. */
+  skippedAt: Record<number, true>;
   /** Why the last of them couldn't be read (shown on failure); null if unknown. */
   lastErrorCode: StellarMediaErrorCode | null;
   /** When reading started (ms), for the time left. */
@@ -102,19 +104,30 @@ const IDLE: MakingState = {
   uris: [],
   durations: [],
   doneCount: 0,
-  current: 0,
+  reading: {},
   read: {},
   skipped: 0,
+  skippedAt: {},
   lastErrorCode: null,
   startedAt: null,
   failure: null,
   projectId: null,
 };
 
+/**
+ * Videos analysed at once. The analysis worker takes several jobs; two
+ * keep a phone's hardware decoders (shared with the player) from running
+ * out, and a big video no longer holds the others back.
+ */
+export const ANALYSE_AT_ONCE = 2;
+
 /** Overall 0–1 progress, weighted by clip length; 1 once all are read. */
 export function makingProgress(s: MakingState): number {
   if (s.status === 'finishing' || s.status === 'made') return 1;
-  return overallProgress(s.durations, s.doneCount, s.current);
+  return overallProgress(
+    s.durations,
+    s.uris.map((_, i) => (s.read[i] || s.skippedAt[i] ? 1 : s.reading[i] ?? 0)),
+  );
 }
 
 /**
@@ -152,50 +165,68 @@ export function createVideoMaker({
         startedAt: now(),
       }));
 
-      let readingUri: string | null = null;
       const stopListening = media.onAnalyzeProgress(event => {
-        if (live() && event.uri === readingUri)
-          set({ current: event.progress });
+        if (!live()) return;
+        const index = get().uris.indexOf(event.uri);
+        if (index < 0 || get().reading[index] === undefined) return;
+        set(s => ({ reading: { ...s.reading, [index]: event.progress } }));
       });
       const done: ClipSignals[] = [];
-      /** What's read so far, in the edit's order. */
+      /** The edit's order: the host's (rankOf), else the order picked. */
+      const rank = (uri: string): number =>
+        rankOf ? rankOf(uri) : get().uris.indexOf(uri);
       const inOrder = (): ClipSignals[] =>
-        rankOf
-          ? [...done].sort(
-              (a, b) => (rankOf?.(a.uri) ?? 0) - (rankOf?.(b.uri) ?? 0),
-            )
-          : [...done];
-      try {
+        [...done].sort((a, b) => rank(a.uri) - rank(b.uri));
+      const finish = (index: number, change: Partial<MakingState>): void =>
+        set(s => {
+          const reading = { ...s.reading };
+          delete reading[index];
+          return { ...change, reading, doneCount: s.doneCount + 1 };
+        });
+      /** Index of the next clip to read. */
+      let next = 0;
+      let stopped = false;
+      /** One reader: takes the next clip until none are left. */
+      const reader = async (): Promise<void> => {
         // get().uris grows when a video is added during the run (add).
-        for (let index = 0; index < get().uris.length; index++) {
+        while (live() && !stopped && next < get().uris.length) {
+          const index = next++;
           const uri = get().uris[index];
-          if (!live()) return;
-          readingUri = uri;
-          set({ current: 0 });
+          set(s => ({ reading: { ...s.reading, [index]: 0 } }));
           try {
             const { signals } = await analysis.analyzeWithCache(uri);
             if (!live()) return;
             done.push(signals);
             // Re-cut with what's read so far: the picks show as they come.
             edit.getState().setSignals(inOrder());
-            set(s => ({ read: { ...s.read, [index]: signals } }));
+            finish(index, { read: { ...get().read, [index]: signals } });
           } catch (error) {
             if (!live()) return;
             if (media.errorCodeOf(error) === 'E_CANCELLED') {
+              stopped = true;
               run += 1;
               set({ status: 'cancelled' });
               return;
             }
-            set(s => ({
-              skipped: s.skipped + 1,
+            finish(index, {
+              skipped: get().skipped + 1,
+              skippedAt: { ...get().skippedAt, [index]: true },
               lastErrorCode: media.errorCodeOf(error),
-            }));
+            });
           }
-          set({ doneCount: index + 1 });
+        }
+      };
+      try {
+        // Again while videos arrived as the last readers finished.
+        while (live() && !stopped && next < get().uris.length) {
+          await Promise.all(
+            Array.from({ length: ANALYSE_AT_ONCE }, () => reader()),
+          );
         }
       } finally {
         stopListening();
       }
+      if (!live() || stopped) return;
 
       set({ status: 'finishing' });
       if (done.length === 0) {

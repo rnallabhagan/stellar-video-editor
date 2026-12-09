@@ -12,6 +12,7 @@ import { PRESETS } from '../engine/presets';
 import { gridFor } from '../engine/trim';
 import type { MediaEngine } from '../ports/media';
 import type { AnalysisService } from '../services/analysis';
+import { ANALYSE_AT_ONCE } from '../services/making';
 import type { EditStoreApi } from '../state/editStore';
 import type { HistoryStoreApi } from '../state/historyStore';
 import type { PendingClipsStoreApi } from '../state/pendingClipsStore';
@@ -35,7 +36,7 @@ export type AddedVideos = {
  * Adding to an edit without re-making it (Edit video's Add clips, the
  * phone's project bar): new videos are read (cached analysis) and each
  * one's highlights (its best moments, cut on the beat, in its own time
- * order) join the edit as soon as it is read (one Undo step per video); a video already in it can give another part where it is
+ * order) join the edit as soon as it is read (two analysed at once) (one Undo step per video); a video already in it can give another part where it is
  * dropped on the timeline. With a [pending] store, each incoming video
  * shows as a placeholder until then; one that can't be read stays there,
  * failed, for Retry or Remove.
@@ -130,28 +131,40 @@ export function createClipAdder({
    * Reads [uri] and puts its highlights in (one Undo step). Returns how
    * many moments joined, or null when it couldn't be read.
    */
-  /** One analysis at a time: videos added together queue up. */
-  let queue: Promise<unknown> = Promise.resolve();
-  const analyse = (
+  /** Analyses running now; more wait for a free place (ANALYSE_AT_ONCE). */
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  const place = async (): Promise<void> => {
+    if (running < ANALYSE_AT_ONCE) {
+      running += 1;
+      return;
+    }
+    // Handed the place of one that finished (running stays the same).
+    await new Promise<void>(resolve => waiting.push(resolve));
+  };
+  const leave = (): void => {
+    const next = waiting.shift();
+    if (next) next();
+    else running -= 1;
+  };
+  const analyse = async (
     uri: string,
     id: string | undefined,
   ): ReturnType<AnalysisService['analyzeWithCache']> => {
-    const run = queue.then(async () => {
-      // Its turn: 0 % (it waited with a spinner).
-      if (id) pending?.getState().setProgress(id, 0);
-      const stop = media?.onAnalyzeProgress(event => {
-        if (id && event.uri === uri) {
-          pending?.getState().setProgress(id, event.progress);
-        }
-      });
-      try {
-        return await analysis.analyzeWithCache(uri);
-      } finally {
-        stop?.();
+    await place();
+    // Its turn: 0 % ("Waiting" until now).
+    if (id) pending?.getState().setProgress(id, 0);
+    const stop = media?.onAnalyzeProgress(event => {
+      if (id && event.uri === uri) {
+        pending?.getState().setProgress(id, event.progress);
       }
     });
-    queue = run.catch(() => undefined);
-    return run;
+    try {
+      return await analysis.analyzeWithCache(uri);
+    } finally {
+      stop?.();
+      leave();
+    }
   };
 
   const readOne = async (uri: string, id?: string): Promise<number | null> => {
@@ -184,17 +197,22 @@ export function createClipAdder({
       const ids = pending?.getState().start(fresh) ?? [];
       let added = 0;
       let unreadable = 0;
-      for (const [i, uri] of fresh.entries()) {
-        const got = await readOne(uri, ids[i]);
-        if (got === null) {
-          unreadable += 1;
-          if (ids[i]) pending?.getState().fail(ids[i]);
-        } else {
-          added += got;
-          if (ids[i]) pending?.getState().remove(ids[i]);
-        }
-        onRead?.(i + 1, fresh.length);
-      }
+      // Analysed side by side (ANALYSE_AT_ONCE); each joins once it's read.
+      let settled = 0;
+      await Promise.all(
+        fresh.map(async (uri, i) => {
+          const got = await readOne(uri, ids[i]);
+          if (got === null) {
+            unreadable += 1;
+            if (ids[i]) pending?.getState().fail(ids[i]);
+          } else {
+            added += got;
+            if (ids[i]) pending?.getState().remove(ids[i]);
+          }
+          settled += 1;
+          onRead?.(settled, fresh.length);
+        }),
+      );
       return { added, unreadable };
     },
 

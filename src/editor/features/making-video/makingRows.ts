@@ -8,15 +8,14 @@ export type ClipState = 'done' | 'now' | 'pending' | 'skipped';
 
 /** One state per picked clip, in pick order (the timeline's loading tiles). */
 export function clipStates(
-  making: Pick<MakingState, 'uris' | 'read' | 'doneCount' | 'status'>,
+  making: Pick<MakingState, 'uris' | 'read' | 'reading' | 'skippedAt'>,
 ): ClipState[] {
-  const reading = making.status === 'reading';
   return making.uris.map((_, i) =>
     making.read[i]
       ? 'done'
-      : i < making.doneCount
+      : making.skippedAt[i]
       ? 'skipped'
-      : i === making.doneCount && reading
+      : making.reading[i] !== undefined
       ? 'now'
       : 'pending',
   );

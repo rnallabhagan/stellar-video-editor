@@ -3,20 +3,21 @@ export type StepState = 'done' | 'current' | 'pending';
 
 /**
  * Overall 0–1 progress over all clips, weighted by clip length (a 2 min
- * clip takes ~10× longer than a 12 s one). [current] is 0–1 for the clip at
- * index [doneCount]. Unknown/zero lengths count as 1 s.
+ * clip takes ~10× longer than a 12 s one). [fractions] is each clip's own
+ * 0–1 (several are read at once). Unknown/zero lengths count as 1 s.
  */
 export function overallProgress(
   durationsSec: readonly number[],
-  doneCount: number,
-  current: number,
+  fractions: readonly number[],
 ): number {
   const w = durationsSec.map(d => (d > 0 ? d : 1));
   const total = w.reduce((a, b) => a + b, 0);
   if (total === 0) return 0;
-  const done = w.slice(0, doneCount).reduce((a, b) => a + b, 0);
-  const cur = doneCount < w.length ? w[doneCount] * clamp01(current) : 0;
-  return clamp01((done + cur) / total);
+  const got = w.reduce(
+    (sum, wi, i) => sum + wi * clamp01(fractions[i] ?? 0),
+    0,
+  );
+  return clamp01(got / total);
 }
 
 /** Seconds left, extrapolated from the speed so far; null while too early to tell. */

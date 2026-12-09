@@ -172,6 +172,7 @@ describe('a video the host downloaded into its own tile', () => {
     expect(steps).toEqual([
       'loading:null', // "Loading…" until the first progress
       'loading:0.45',
+      'analysing:null', // "Waiting" for its turn
       'analysing:0',
       'analysing:0.25',
       'analysing:0.5',

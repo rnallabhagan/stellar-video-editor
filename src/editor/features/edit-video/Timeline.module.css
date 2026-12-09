@@ -161,6 +161,11 @@
   overflow-y: hidden;
 }
 
+/* Pinching, or dragging a lifted clip: the lanes hold still. */
+.scroller[data-locked] {
+  overflow-x: hidden;
+}
+
 .content {
   position: relative;
   min-width: 100%;
